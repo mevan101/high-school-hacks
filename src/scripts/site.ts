@@ -219,8 +219,21 @@ if (root.classList.contains('motion')) {
     tag.replaceChildren(districts[i].name, bn);
     tag.style.translate = `${x}px ${y}px`;
   };
+  const on = () => root.classList.contains('motion'), waiting = new Set<IntersectionObserver>();
+  const whenClose = (el: Element, rootMargin: string, load: () => void) => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      waiting.delete(io);
+      load();
+    }, { rootMargin });
+    waiting.add(io);
+    io.observe(el);
+  };
   const plain = () => {
     root.classList.remove('motion');
+    for (const io of waiting) io.disconnect();
+    waiting.clear();
     for (const { el } of beats) el.removeAttribute('style');
     for (const w of words) w.removeAttribute('style');
     for (const el of [stage, journey, $('.rail'), ...slides, ...wide]) el.removeAttribute('style');
@@ -237,26 +250,14 @@ if (root.classList.contains('motion')) {
   });
   still.addEventListener('change', () => { if (still.matches) { plain(); calm.hidden = true; } });
   document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
-    startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
+    if (on()) startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
   }).catch(plain);
-  new IntersectionObserver(([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    import('./three/fair').then(({ startFair }) => startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair'))).catch(plain);
-  }, { rootMargin: '150% 0px' }).observe(festival);
-  const soon = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    soon.disconnect();
-    import('./three/ride').then(({ startRide }) => {
-      ride = startRide($<HTMLCanvasElement>('#ride'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
-      $('.ride').classList.add('ready');
-    }).catch(() => {});
-  }, { rootMargin: '100% 0px' });
-  soon.observe($('#sticker'));
-  new IntersectionObserver(([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    import('./three/crew').then(({ startCrew }) => startCrew($<HTMLCanvasElement>('#crew-toys'))).catch(() => {});
-  }, { rootMargin: '100% 0px' }).observe($('#crew'));
+  whenClose(festival, '150% 0px', () => import('./three/fair').then(({ startFair }) => { if (on()) startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair')); }).catch(plain));
+  whenClose($('#sticker'), '100% 0px', () => import('./three/ride').then(({ startRide }) => {
+    if (!on()) return;
+    ride = startRide($<HTMLCanvasElement>('#ride'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
+    $('.ride').classList.add('ready');
+  }).catch(() => {}));
+  whenClose($('#crew'), '100% 0px', () => import('./three/crew').then(({ startCrew }) => { if (on()) startCrew($<HTMLCanvasElement>('#crew-toys')); }).catch(() => {}));
   $('#turn').addEventListener('click', () => ride?.turn());
 }
