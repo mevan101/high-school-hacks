@@ -1,4 +1,4 @@
-import { onTick, crossing, near, progress } from './scroll';
+import { onTick, crossing, near, topOf, track, wake } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 
@@ -42,7 +42,10 @@ const districts: District[] = JSON.parse($('#district-data').textContent!);
 const shapes = $$<SVGPathElement>('#map-districts path');
 const select = $<HTMLSelectElement>('#district');
 const canvas = $<HTMLCanvasElement>('#sticker-canvas');
-const ink = '#12282b', paper = '#ffffff';
+const paper = '#ffffff';
+
+const radios = $$<HTMLInputElement>('[name=colour]');
+let ride: { paint(name: string, scheme: number): void; turn(): void } | undefined;
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, px: number, max: number) {
   ctx.font = font(px);
@@ -53,8 +56,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number)
 function drawSticker() {
   const i = Number(select.value);
   const d = districts[i];
-  const colour = $<HTMLInputElement>('[name=colour]:checked').value;
-  const light = colour === '#ffc629';
+  const colour = radios.find((r) => r.checked)!.value;
   const ctx = canvas.getContext('2d')!;
   ctx.reset();
   ctx.textAlign = 'center';
@@ -80,11 +82,11 @@ function drawSticker() {
   ctx.fillStyle = 'rgb(18 40 43 / 0.45)';
   ctx.fill(path);
   place(0, 0);
-  ctx.fillStyle = light ? '#d3186a' : '#ffc629';
+  ctx.fillStyle = '#ffc629';
   ctx.fill(path);
   ctx.resetTransform();
 
-  ctx.fillStyle = light ? ink : paper;
+  ctx.fillStyle = paper;
   fitText(ctx, d.bn, (px) => `800 ${px}px "Anek Bangla Variable"`, 84, 860);
   ctx.fillText(d.bn, 540, 132 + 20);
   fitText(ctx, d.name, (px) => `800 ${px}px "Anek Latin Variable"`, 160, 900);
@@ -92,6 +94,7 @@ function drawSticker() {
   ctx.font = '600 42px "Anek Latin Variable"';
   ctx.fillText('High School Hacks 2027', 540, 960);
   canvas.setAttribute('aria-label', `Sticker preview for ${d.name}`);
+  ride?.paint(d.bn, radios.findIndex((r) => r.checked));
 }
 
 function choose(i: number) {
@@ -120,7 +123,7 @@ shapes.forEach((s, i) => {
   });
 });
 select.addEventListener('change', () => choose(Number(select.value)));
-$$('[name=colour]').forEach((r) => r.addEventListener('change', drawSticker));
+radios.forEach((r) => r.addEventListener('change', drawSticker));
 
 Promise.all([
   document.fonts.load('800 160px "Anek Latin Variable"', 'Dhaka'),
@@ -140,6 +143,17 @@ $('#download').addEventListener('click', () => {
   });
 });
 
+/* Animation on or off, remembered until the tab closes */
+const calm = $('#calm');
+if (!document.documentElement.classList.contains('motion')) calm.textContent = 'Turn on animation';
+calm.addEventListener('click', () => {
+  if (document.documentElement.classList.contains('motion')) sessionStorage.setItem('calm', '1');
+  else sessionStorage.removeItem('calm');
+  scrollTo(0, 0);
+  location.reload();
+});
+calm.hidden = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /* Scroll: words light up, names slide, big letters widen */
 const root = document.documentElement;
 const journey = $('.journey'), stage = $('.stage'), festival = $('#festival');
@@ -148,9 +162,15 @@ const words = $$('.promise-text span'), promise = $('.promise-text');
 const slides = $$('[data-slide]'), wide = $$('[data-widen]');
 const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
 
+const ride3d = track(journey);
+let shown = -1;
+
 function motion() {
-  if (near(journey)) {
-    const p = progress(journey);
+  if (!root.classList.contains('motion')) return;
+  // the same eased position the 3D board uses, so a caption never arrives before its picture
+  const p = ride3d.p;
+  if (p !== shown && near(journey)) {
+    shown = p;
     for (const { el, at: [a, b] } of beats) {
       const first = a === 0, fade = 0.02;
       const seen = Math.min(first ? 1 : (p - a + fade) / fade, (b + fade - p) / fade);
@@ -165,11 +185,9 @@ function motion() {
     const [a, b] = [grounds[i], grounds[i + 1]], k = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0])));
     const ground = `rgb(${[1, 2, 3].map((n) => Math.round(a[n] + (b[n] - a[n]) * k)).join(' ')})`;
     stage.style.backgroundColor = ground;
-    stage.style.setProperty('--ground', ground);
   }
   if (near(promise)) {
-    const r = promise.getBoundingClientRect();
-    const lit = ((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35)) * words.length;
+    const lit = ((innerHeight * 0.85 - topOf(promise)) / (promise.offsetHeight + innerHeight * 0.35)) * words.length;
     words.forEach((w, n) => w.style.setProperty('--lit', String(Math.max(0, Math.min(1, lit - n)))));
   }
   for (const el of slides) if (near(el)) el.style.transform = `translate3d(${-25 + Number(el.dataset.slide) * (crossing(el) - 0.5) * 34}%,0,0)`;
@@ -194,6 +212,7 @@ if (root.classList.contains('motion')) {
     for (const { el } of beats) el.removeAttribute('style');
     for (const w of words) w.removeAttribute('style');
     stage.removeAttribute('style');
+    wake();
   };
   document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
     startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
@@ -203,4 +222,14 @@ if (root.classList.contains('motion')) {
     io.disconnect();
     import('./three/fair').then(({ startFair }) => startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair'))).catch(plain);
   }, { rootMargin: '150% 0px' }).observe(festival);
+  const soon = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    soon.disconnect();
+    import('./three/ride').then(({ startRide }) => {
+      ride = startRide($<HTMLCanvasElement>('#ride'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
+      $('.ride').classList.add('ready');
+    }).catch(() => {});
+  }, { rootMargin: '100% 0px' });
+  soon.observe($('#sticker'));
+  $('#turn').addEventListener('click', () => ride?.turn());
 }

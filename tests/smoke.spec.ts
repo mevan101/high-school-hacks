@@ -47,9 +47,11 @@ test('district map controls work with the keyboard', async ({ page }) => {
 test('layout has no horizontal overflow at required widths', async ({ page }) => {
   for (const width of [375, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('./');
-    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    expect(fits, `layout should fit at ${width}px`).toBe(true);
+    for (const path of ['./', './join/', './consent/']) {
+      await page.goto(path);
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      expect(fits, `${path} should fit at ${width}px`).toBe(true);
+    }
   }
 });
 
@@ -68,6 +70,60 @@ test('reduced motion gets the whole story as a plain page with stills', async ({
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
   await expect(page.getByRole('heading', { name: 'Expo demos' })).toBeVisible();
+});
+
+test('under 18s cannot continue without a parent or guardian agreeing', async ({ page }) => {
+  await page.goto('./join/');
+  const result = page.locator('#join-result'), go = page.getByRole('button', { name: 'Continue' });
+  await page.getByLabel('I’m a student under 18').check();
+  const guardian = page.getByRole('group', { name: /Parent or guardian/ });
+  await expect(guardian).toBeVisible();
+
+  await page.getByLabel('I want to take part.').check();
+  await go.click();
+  await expect(result).toBeEmpty();
+
+  const boxes = guardian.getByRole('checkbox');
+  const count = await boxes.count();
+  for (let i = 0; i < count; i++) {
+    await expect(result).toBeEmpty();
+    await boxes.nth(i).check();
+  }
+  await go.click();
+  await expect(result).not.toBeEmpty();
+});
+
+test('changing who is signing up clears consent, and adults skip the guardian step', async ({ page }) => {
+  await page.goto('./join/');
+  await page.getByLabel('I’m a student under 18').check();
+  await page.getByRole('group', { name: /Parent or guardian/ }).getByRole('checkbox').first().check();
+  await page.getByLabel('I’m a student and I’m 18 or older').check();
+  await expect(page.getByRole('group', { name: /Parent or guardian/ })).toBeHidden();
+  await page.getByLabel('I’m a student under 18').check();
+  await expect(page.getByRole('group', { name: /Parent or guardian/ }).getByRole('checkbox').first()).not.toBeChecked();
+});
+
+test('every pre-register link goes through the consent page', async ({ page }) => {
+  await page.goto('./');
+  const links = page.getByRole('link', { name: 'Pre-register', includeHidden: true });
+  expect(await links.count()).toBeGreaterThan(2);
+  for (const link of await links.all()) await expect(link).toHaveAttribute('href', /\/join\/$/);
+});
+
+test('the map keeps the offshore islands', async ({ page }) => {
+  await page.goto('./');
+  const pieces = await page.locator('#map-districts path').evaluateAll((all) => all.map((el) => el.getAttribute('d')!.split('M').length - 1));
+  expect(pieces).toHaveLength(64);
+  expect(pieces.reduce((a, b) => a + b)).toBeGreaterThan(95);
+});
+
+test('animation can be switched off', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  await page.locator('#calm').click();
+  await expect(page.locator('html')).not.toHaveClass(/motion/);
+  await expect(page.getByRole('heading', { name: '200 go to Dhaka' })).toBeVisible();
 });
 
 test('scrolling the journey swaps the words', async ({ page }) => {

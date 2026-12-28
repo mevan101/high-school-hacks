@@ -1,6 +1,7 @@
 // Painted wooden toys, modelled in code. Shared by the map journey and the fair.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const C = {
@@ -14,11 +15,11 @@ export const ease = (t: number) => t * t * (3 - 2 * t);
 /** 0 before a, 1 after b, eased between. */
 export const span = (p: number, a: number, b: number) => ease(clamp((p - a) / (b - a)));
 
-const paints = new Map<string, THREE.MeshPhysicalMaterial>();
-/** Enamel paint on wood: soft base with a varnish coat. */
+const paints = new Map<string, THREE.MeshStandardMaterial>();
+/** Enamel paint on wood. A plain material: a varnish layer costs phones a third of each frame for a glint. */
 export function paint(color: string) {
   let m = paints.get(color);
-  if (!m) paints.set(color, (m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.28 })));
+  if (!m) paints.set(color, (m = new THREE.MeshStandardMaterial({ color, roughness: 0.36 })));
   return m;
 }
 const steel = new THREE.MeshStandardMaterial({ color: '#c9d2d6', roughness: 0.25, metalness: 0.9 });
@@ -28,6 +29,7 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // scenes ask for new shadows only when something moved
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -40,15 +42,43 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   sun.shadow.radius = 4;
   scene.add(sun, sun.target);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 80);
+  let quality = 1, slow = 0, seen = 0;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.6 : 1.75));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 1.6) * quality);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
   };
-  return { renderer, scene, camera, sun, resize };
+  /** Feed it frame times while the scene moves. A device that can't keep up gets fewer pixels, not fewer frames. */
+  const tune = (dt: number) => {
+    seen++;
+    if (dt > 0.023) slow++;
+    if (seen < 30) return;
+    if (slow > 14 && quality > 0.5) { quality *= 0.8; resize(); }
+    seen = slow = 0;
+  };
+  return { renderer, scene, camera, sun, resize, tune, calm: () => quality < 0.7 };
+}
+
+/** Folds a finished model into one mesh per material, so a rickshaw with 200 parts draws in a dozen calls. */
+export function bake(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const inverse = root.matrixWorld.clone().invert(), sets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()) as THREE.BufferGeometry, m = o.matrixWorld.clone().premultiply(inverse);
+    g.applyMatrix4(m);
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    const mat = o.material as THREE.Material;
+    if (!sets.has(mat)) sets.set(mat, []);
+    sets.get(mat)!.push(g);
+  });
+  const out = new THREE.Group();
+  for (const [mat, list] of sets) out.add(mesh(mergeGeometries(list)!, mat));
+  return out;
 }
 
 export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material | string, at: Vec = [0, 0, 0], rot: Vec = [0, 0, 0]) {
@@ -62,12 +92,12 @@ export const box = (w: number, h: number, d: number, mat: THREE.Material | strin
   mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat, at, rot);
 export const cyl = (r1: number, r2: number, h: number, mat: THREE.Material | string, at?: Vec, rot?: Vec, seg = 32) =>
   mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat, at, rot);
-export const ball = (r: number, mat: THREE.Material | string, at?: Vec) => mesh(new THREE.SphereGeometry(r, 24, 16), mat, at);
+export const ball = (r: number, mat: THREE.Material | string, at?: Vec) => mesh(new THREE.SphereGeometry(r, r < 0.05 ? 10 : 24, r < 0.05 ? 7 : 16), mat, at);
 export const ring = (r: number, t: number, mat: THREE.Material | string, at?: Vec, rot?: Vec, arc = Math.PI * 2) =>
-  mesh(new THREE.TorusGeometry(r, t, 10, 40, arc), mat, at, rot);
+  mesh(new THREE.TorusGeometry(r, t, t < 0.02 ? 6 : 10, 40, arc), mat, at, rot);
 export function tube(a: Vec, b: Vec, r: number, mat: THREE.Material | string) {
   const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), dir = vb.clone().sub(va);
-  const m = mesh(new THREE.CylinderGeometry(r, r, dir.length(), 10), mat);
+  const m = mesh(new THREE.CylinderGeometry(r, r, dir.length(), r < 0.01 ? 4 : 10), mat);
   m.position.copy(va).addScaledVector(dir, 0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return m;
@@ -89,7 +119,7 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
   return t;
 }
 export function art(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, side: THREE.Side = THREE.FrontSide) {
-  return new THREE.MeshPhysicalMaterial({ map: canvasTexture(w, h, draw), roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25, side });
+  return new THREE.MeshStandardMaterial({ map: canvasTexture(w, h, draw), roughness: 0.38, side });
 }
 /** The layered flower painted on rickshaw panels. */
 export function flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, colors = [C.pink, C.white, C.yolk]) {
@@ -114,8 +144,16 @@ export function flower(c: CanvasRenderingContext2D, x: number, y: number, r: num
 
 /** Peg person: one lathed profile, foot at y = 0, one unit tall. */
 export function pegGeometry(seg: number) {
-  const pts = [[0, 0], [0.21, 0], [0.235, 0.03], [0.225, 0.1], [0.17, 0.42], [0.125, 0.56], [0.1, 0.61], [0.13, 0.645], [0.182, 0.73], [0.196, 0.815], [0.17, 0.905], [0.1, 0.975], [0, 1]];
+  const pts = seg > 12
+    ? [[0, 0], [0.21, 0], [0.235, 0.03], [0.225, 0.1], [0.17, 0.42], [0.125, 0.56], [0.1, 0.61], [0.13, 0.645], [0.182, 0.73], [0.196, 0.815], [0.17, 0.905], [0.1, 0.975], [0, 1]]
+    : [[0.23, 0], [0.225, 0.1], [0.1, 0.61], [0.182, 0.72], [0.19, 0.84], [0.115, 0.965], [0, 1]]; // the crowd: a thousand of them, never seen from below
   return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+}
+const hairs = new Map<string, THREE.Material>();
+function hairPaint(color: string) {
+  let m = hairs.get(color);
+  if (!m) hairs.set(color, (m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })));
+  return m;
 }
 export type Hair = 'short' | 'bun' | 'bob' | 'scarf' | 'cap';
 /** A peg person with a face, looking along +x. */
@@ -126,7 +164,7 @@ export function peg(color: string, size = 1, at: Vec = [0, 0, 0], hair: Hair = '
   smile.rotateZ(Math.PI * 1.1);
   g.add(smile);
   // a shell over the back and top of the head, tipped away from the face
-  const shell = (r: number, reach: number, tip: number) => mesh(new THREE.SphereGeometry(r, 32, 20, 0, Math.PI * 2, 0, reach), new THREE.MeshPhysicalMaterial({ color: hairColor, roughness: 0.55, clearcoat: 0.4, side: THREE.DoubleSide }), [0, 0.803, 0], [0, 0, tip]);
+  const shell = (r: number, reach: number, tip: number) => mesh(new THREE.SphereGeometry(r, 32, 20, 0, Math.PI * 2, 0, reach), hairPaint(hairColor), [0, 0.803, 0], [0, 0, tip]);
   if (hair === 'short') g.add(shell(0.228, 1.38, 0.5));
   if (hair === 'bun') g.add(shell(0.228, 1.42, 0.55), ball(0.095, hairColor, [-0.1, 1.05, 0]));
   if (hair === 'bob') g.add(shell(0.24, 1.95, 0.95));
@@ -135,71 +173,6 @@ export function peg(color: string, size = 1, at: Vec = [0, 0, 0], hair: Hair = '
   g.scale.setScalar(size);
   g.position.set(...at);
   return g;
-}
-
-function wheel(r: number) {
-  const g = group(ring(r, r * 0.1, C.ink), ring(r * 0.88, r * 0.035, steel), cyl(r * 0.13, r * 0.13, r * 0.34, C.yolk, [0, 0, 0], [Math.PI / 2, 0, 0], 16));
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI;
-    g.add(tube([Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, 0], [-Math.cos(a) * r * 0.9, -Math.sin(a) * r * 0.9, 0], r * 0.014, steel));
-  }
-  return g;
-}
-
-/** Cycle rickshaw facing +x, about 1.3 units long, wheels on y = 0. */
-export function rickshaw() {
-  const R = 0.21;
-  const wheels = [wheel(R), wheel(R), wheel(R)];
-  wheels[0].position.set(0.56, R, 0);
-  wheels[1].position.set(-0.3, R, 0.25);
-  wheels[2].position.set(-0.3, R, -0.25);
-
-  const hoodArt = art(1024, 512, (c) => {
-    c.fillStyle = C.red;
-    c.fillRect(0, 0, 1024, 512);
-    c.fillStyle = C.yolk;
-    for (const y of [26, 462]) c.fillRect(0, y, 1024, 24);
-    for (let i = 0; i < 4; i++) flower(c, 128 + i * 256, 256, 118, i % 2 ? [C.yolk, C.white, C.pink] : [C.sky, C.white, C.yolk]);
-    c.fillStyle = C.white;
-    for (let i = 0; i < 32; i++) for (const y of [74, 438]) { c.beginPath(); c.arc(16 + i * 32, y, 7, 0, 7); c.fill(); }
-  }, THREE.DoubleSide);
-  const hood = mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.46, 28, 1, true, 0, Math.PI * 0.86), hoodArt);
-  hood.geometry.rotateX(Math.PI / 2);
-  const hoodGroup = group(hood);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 3) * Math.PI * 0.86 - Math.PI / 2;
-    hoodGroup.add(tube([Math.cos(a) * 0.294, Math.sin(a) * 0.294, -0.24], [Math.cos(a) * 0.294, Math.sin(a) * 0.294, 0.24], 0.011, C.yolk));
-  }
-  hoodGroup.position.set(-0.3, 0.6, 0);
-  hoodGroup.rotation.z = Math.PI * 0.72;
-
-  const back = mesh(new THREE.PlaneGeometry(0.44, 0.24), art(660, 360, (c) => {
-    c.fillStyle = C.teal;
-    c.fillRect(0, 0, 660, 360);
-    c.strokeStyle = C.yolk;
-    c.lineWidth = 18;
-    c.strokeRect(18, 18, 624, 324);
-    flower(c, 110, 180, 84);
-    flower(c, 550, 180, 84);
-    c.fillStyle = C.white;
-    c.textAlign = 'center';
-    c.font = '800 118px "Anek Bangla Variable", sans-serif';
-    c.fillText('ঢাকা', 330, 218);
-  }), [-0.545, 0.4, 0], [0, -Math.PI / 2, 0]);
-
-  const frame = group(
-    tube([-0.3, R, 0], [0.12, 0.2, 0], 0.018, C.teal), tube([0.12, 0.2, 0], [0.46, 0.48, 0], 0.018, C.teal), tube([0.14, 0.2, 0], [0.12, 0.5, 0], 0.018, C.teal),
-    tube([0.12, 0.44, 0], [0.45, 0.5, 0], 0.018, C.teal), tube([0.42, 0.6, 0], [0.56, R, 0.045], 0.014, C.yolk), tube([0.42, 0.6, 0], [0.56, R, -0.045], 0.014, C.yolk),
-    tube([0.38, 0.62, -0.17], [0.38, 0.62, 0.17], 0.014, steel), ball(0.026, C.pink, [0.38, 0.62, 0.18]), ball(0.026, C.pink, [0.38, 0.62, -0.18]),
-    tube([-0.3, R, -0.27], [-0.3, R, 0.27], 0.016, steel), box(0.13, 0.04, 0.09, C.ink, [0.12, 0.52, 0], [0, 0, 0], 0.018), ring(0.065, 0.012, steel, [0.13, 0.2, 0.05]),
-  );
-  const body = group(
-    box(0.4, 0.05, 0.42, C.green, [-0.24, 0.27, 0]), box(0.05, 0.24, 0.44, C.yolk, [-0.52, 0.4, 0]), box(0.26, 0.11, 0.38, C.red, [-0.36, 0.34, 0], [0, 0, 0], 0.045),
-    box(0.3, 0.13, 0.025, C.yolk, [-0.32, 0.43, 0.22]), box(0.3, 0.13, 0.025, C.yolk, [-0.32, 0.43, -0.22]), box(0.16, 0.025, 0.38, C.orange, [0.0, 0.25, 0]),
-  );
-  const riders = group(peg(C.teal, 0.42, [0.12, 0.53, 0], 'cap', C.red), peg(C.pink, 0.33, [-0.3, 0.39, 0.09], 'bun'), peg(C.pink, 0.33, [-0.3, 0.39, -0.09]));
-  const root = group(frame, body, hoodGroup, back, riders, ...wheels);
-  return { root, roll: (d: number) => wheels.forEach((w) => (w.rotation.z = -d / R)) };
 }
 
 /** Striped fair tent with a round deck. Deck top at y = 0. */
@@ -211,7 +184,7 @@ export function tent(radius: number, height: number) {
   const N = 20, roofR = radius * 1.06, step = (Math.PI * 2) / N;
   for (let i = 0; i < N; i++) {
     const color = i % 2 ? C.white : C.red;
-    const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, clearcoat: 0.3, side: THREE.DoubleSide });
+    const m = hairPaint(color);
     g.add(mesh(new THREE.CylinderGeometry(0.05, roofR, height * 0.62, 4, 1, true, i * step, step), m, [0, height * 1.31, 0]));
     const a = (i + 0.5) * step;
     const flap = mesh(new THREE.CircleGeometry(roofR * Math.sin(step / 2), 16, Math.PI, Math.PI), m, [Math.sin(a) * roofR * 0.988, height, Math.cos(a) * roofR * 0.988], [0, a, 0]);
@@ -226,4 +199,4 @@ export function tent(radius: number, height: number) {
   g.add(mesh(new THREE.ExtrudeGeometry(flag, { depth: 0.014, bevelEnabled: false }), C.pink, [0.01, height * 2.04, 0]));
   return g;
 }
-export { THREE, steel };
+export { THREE, steel, hairPaint };

@@ -21,18 +21,26 @@ The pre-register and organizer links are empty until the organizers have real fo
 
 These forms collect details from children, so keep the questions to what you need and don't use public GitHub issues for sign-ups.
 
+## Consent for under 18s
+
+Every pre-register button leads to `/join/`. Students under 18 can't continue until a parent or guardian ticks each statement. That page saves and sends nothing, so it is a prompt, not proof. **The real form must also ask for the parent's or guardian's name, contact and agreement**, and keep that record.
+
+`/consent/` is the paper form to sign before the finals. It is marked as a draft. Before registration opens, have an adult organizer (ideally with legal advice) approve the wording, have a native speaker check the Bangla, then remove the draft notes. The statements for both pages are in `src/data/content.ts`.
+
 ## Where things are
 
 | Change | File |
 | --- | --- |
 | Form links, sponsor email | `src/site.config.ts` |
 | Divisions, festival events, parent info, sponsor tiers, FAQ | `src/data/content.ts` |
-| Page structure and headings | `src/pages/index.astro` |
+| Page structure and headings | `src/pages/index.astro`, shared shell in `src/layouts/Page.astro` |
+| Under-18 sign-up step, paper consent form | `src/pages/join.astro`, `src/pages/consent.astro` |
 | Colours, type, layout | `src/styles/site.css` |
 | Scroll effects and page behaviour | `src/scripts/site.ts`, `src/scripts/scroll.ts` |
 | 3D board, students, rickshaw ride | `src/scripts/three/journey.ts` |
+| 3D rickshaw, and its turntable | `src/scripts/three/rickshaw.ts`, `ride.ts` |
 | 3D fair toys | `src/scripts/three/toys.ts`, placed by `fair.ts` |
-| District shapes and names | `src/data/districts.json` |
+| District shapes and names | `src/data/districts.json`, rebuilt with `scripts/districts.py` |
 
 ## Deploy
 
@@ -42,7 +50,7 @@ One-time setup: in the repository, open Settings, then Pages, and set **Source**
 
 ## Credits
 
-District boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (BGD ADM2; Bangladesh Bureau of Statistics and OCHA ROAP), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/), simplified and recoloured. Keep the credit in the footer. Bangla district names come from [bangladesh-geojson](https://www.npmjs.com/package/bangladesh-geojson) (MIT), with three spellings corrected.
+District boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (BGD ADM2; Bangladesh Bureau of Statistics and OCHA ROAP), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/), simplified, with narrow creeks filled in, and recoloured. Keep the credit in the footer. Bangla district names come from [bangladesh-geojson](https://www.npmjs.com/package/bangladesh-geojson) (MIT), with three spellings corrected.
 
 The 3D toys are modelled in code with [three.js](https://threejs.org) (MIT). `public/stills/` holds pictures of them for visitors who prefer reduced motion or have no WebGL; retake them if the 3D changes.
 

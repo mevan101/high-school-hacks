@@ -1,15 +1,15 @@
 // Scroll scene 2: walking sideways past the fair. Words are HTML; each toy stands at its panel's place.
 import { THREE, C, makeStage, mesh, group, clamp } from './kit';
 import { toys } from './toys';
-import { onTick, progress, near } from '../scroll';
+import { onTick, track as follow, near } from '../scroll';
 
 export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCanvasElement) {
-  const { renderer, scene, camera, sun, resize } = makeStage(canvas, 24);
+  const { renderer, scene, camera, sun, resize, tune, calm } = makeStage(canvas, 24);
   const slots = [...rail.querySelectorAll<HTMLElement>('[data-toy]')];
   const models = toys.map((make) => {
-    const g = group(make());
+    const toy = make(), g = group(toy.root);
     scene.add(g);
-    return g;
+    return Object.assign(g, { play: toy.play });
   });
   const floor = mesh(new THREE.PlaneGeometry(200, 30), new THREE.ShadowMaterial({ color: C.ink, opacity: 0.22 }), [0, 0, 0], [-Math.PI / 2, 0, 0]);
   floor.castShadow = false;
@@ -18,7 +18,8 @@ export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCan
   s.left = -9; s.right = 9; s.top = 6; s.bottom = -4; s.near = 1; s.far = 30;
   s.updateProjectionMatrix();
 
-  let p = progress(track), width = 0, height = 0, travel = 0, first = true, speed = 0;
+  const at = follow(track);
+  let p = at.p, width = 0, height = 0, travel = 0, speed = 0;
   let places: { x: number; y: number; size: number }[] = [];
 
   function measure() {
@@ -34,7 +35,7 @@ export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCan
     });
   }
 
-  function draw() {
+  function draw(now: number) {
     const shift = p * travel;
     rail.style.transform = `translate3d(${-shift}px,0,0)`;
     const dist = 16, perPx = (2 * dist * Math.tan(THREE.MathUtils.degToRad(12))) / height;
@@ -46,28 +47,32 @@ export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCan
     const floorY = 2.1 - (base - height / 2) * perPx;
     floor.position.y = floorY;
     models.forEach((m, i) => {
-      const at = places[i], x = (at.x - shift - width / 2) * perPx, size = at.size * perPx;
+      const spot = places[i], x = (spot.x - shift - width / 2) * perPx, size = spot.size * perPx;
       m.visible = Math.abs(x) < (width / 2) * perPx + size;
-      const across = clamp((at.x - shift) / width, -0.4, 1.4) - 0.5;
+      const across = clamp((spot.x - shift) / width, -0.4, 1.4) - 0.5;
+      if (!m.visible) return;
+      m.play(now / 1000, clamp(1.25 - Math.abs(across) * 2.2));
       m.position.set(x, floorY, 0);
       m.scale.setScalar(size / 2.8);
       m.rotation.set(0.1, across * -1.5, clamp(speed * -0.05, -0.12, 0.12));
     });
     sun.position.set(-4, floorY + 11, 7);
     sun.target.position.set(0, floorY, 0);
+    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
 
-  onTick((dt) => {
+  onTick((dt, now) => {
     if (!near(track)) return false;
-    if (canvas.clientWidth !== width || canvas.clientHeight !== height) { measure(); first = true; }
-    const goal = progress(track), was = p;
-    p = Math.abs(goal - p) < 0.00005 ? goal : p + (goal - p) * (1 - Math.exp(-dt * 9));
-    speed += (((p - was) / Math.max(dt, 0.001)) * travel * 0.002 - speed) * 0.15;
+    if (canvas.clientWidth !== width || canvas.clientHeight !== height) { measure(); }
+    const was = p;
+    p = at.p;
+    speed += (((p - was) / dt) * travel * 0.002 - speed) * 0.15;
     if (Math.abs(speed) < 0.002) speed = 0;
-    if (first || p !== was || speed) draw();
-    first = false;
-    return p !== goal || speed !== 0;
+    const busy = p !== was || p !== at.goal || speed !== 0;
+    if (busy) tune(dt);
+    draw(now);
+    return busy || (calm() ? false : 'idle');
   });
   document.fonts.ready.then(() => { width = 0; });
 }

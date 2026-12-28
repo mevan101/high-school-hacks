@@ -5,11 +5,11 @@ export const divisions = [
     grades: '6–8',
     lead: 'Never written a line of code? Good. Start here.',
     builds: [
-      ['Games', 'A maze, a quiz, a cricket game where the umpire is always wrong.'],
-      ['Interactive stories', 'Your reader picks what happens next. You decide how bad the bad ending is.'],
-      ['Creative web and AI toys', 'Small, strange things people play with for five minutes and then show a friend.'],
+      ['Games', 'A maze, a quiz, a cricket match with a terrible umpire.'],
+      ['Interactive stories', 'Your reader picks what happens next.'],
+      ['Web and AI toys', 'Small, strange, and hard to put down.'],
     ],
-    help: 'Mentors sit with junior teams and work through problems hands-on. You bring the idea and they help you get it running.',
+    help: 'You bring the idea. A mentor sits with you and helps get it running.',
   },
   {
     id: 'seniors',
@@ -17,37 +17,51 @@ export const divisions = [
     grades: '9–12',
     lead: 'Pick a real problem and ship something that works.',
     builds: [
-      ['AI', 'Train a model or build on one, then show us where it fails.'],
-      ['Web and mobile', 'An app your school, your family or your street would open twice.'],
-      ['Hardware', 'Sensors, motors, boards, tape. If it moves or beeps, bring it.'],
+      ['AI', 'Train a model, then show us where it fails.'],
+      ['Web and mobile', 'An app your street would open twice.'],
+      ['Hardware', 'If it moves or beeps, bring it.'],
     ],
-    help: 'Mentors help you get unstuck, and workshops cover the basics if this is your first hackathon. Beginners are welcome in this division too.',
+    help: 'Stuck? There are mentors. First hackathon? You’re welcome here too.',
   },
 ];
 
 export const events = [
-  ['Expo demos', 'Judging works like a science fair. You stand at your table, people walk up, you show them the thing.'],
-  ['Hardware and AI petting zoo', 'A table of gadgets and models you are allowed to poke.'],
-  ['UI and meme speedruns', 'One prompt, one short timer, everyone watching your screen.'],
-  ['Live mini-games', 'For when your code is compiling, or when it has stopped compiling.'],
+  ['Expo demos', 'Like a science fair. People walk up, you show them the thing.'],
+  ['Hardware and AI petting zoo', 'Gadgets and models you’re allowed to poke.'],
+  ['UI and meme speedruns', 'One prompt, one short timer, everyone watching.'],
+  ['Live mini-games', 'For when your code has stopped compiling.'],
   ['Sticker trading', 'Bring some, swap some, cover your laptop.'],
   ['Instant photo booth', 'Go in with your team, come out with a photo.'],
-  ['Workshops', 'Short beginner sessions you can use in your project the same day.'],
+  ['Workshops', 'Learn it in the morning, use it the same day.'],
 ];
 
 export const safeguarding = [
-  ['What time does the Dhaka event run?', 'Daytime only, on both days. There is no overnight session, so students in grades 6 to 8 can take part with your approval.'],
-  ['Do you need my permission?', 'Yes. Every student under 18 needs a consent form signed by a parent or guardian before the finals.'],
-  ['Can a teacher come along?', 'Yes. Schools can send chaperones with their students.'],
-  ['What does it cost?', 'Nothing. Registration, the online qualifier and the finals are all free.'],
-  ['What are the rules on behaviour?', 'A Code of Conduct applies to students, mentors, organizers and sponsors. It will be published here before registration opens.'],
+  ['Daytime only', 'No overnight session, on either day.'],
+  ['Teachers can come', 'Schools can send chaperones with their students.'],
+  ['Photos are your choice', 'The consent form asks about photos separately. Saying no changes nothing else.'],
+  ['Free, all of it', 'Registration, the online qualifier and the finals.'],
+  ['One Code of Conduct', 'It covers students, mentors, organizers and sponsors, and will be published here before registration opens.'],
+];
+
+/** What a parent or guardian agrees to. English first, Bangla second. Used on /join/ and on the printed form. */
+export const consent = {
+  guardian: ['I am this student’s parent or legal guardian.', 'আমি এই শিক্ষার্থীর মা, বাবা বা আইনগত অভিভাবক।'],
+  takePart: ['They may register and take part in the online qualifier.', 'সে নিবন্ধন করতে এবং অনলাইন বাছাই পর্বে অংশ নিতে পারবে।'],
+  finals: ['If they are invited to Dhaka, I will sign the consent form before the finals.', 'ঢাকায় আমন্ত্রণ পেলে চূড়ান্ত পর্বের আগে আমি সম্মতিপত্রে সই করব।'],
+};
+export const formTerms = [
+  ['I am this student’s parent or legal guardian.', 'আমি এই শিক্ষার্থীর মা, বাবা বা আইনগত অভিভাবক।'],
+  ['They may take part in the online qualifier and, if invited, the two daytime final days in Dhaka.', 'সে অনলাইন বাছাই পর্বে এবং আমন্ত্রণ পেলে ঢাকায় দুই দিনের দিনব্যাপী চূড়ান্ত পর্বে অংশ নিতে পারবে।'],
+  ['They will follow the Code of Conduct.', 'সে আচরণবিধি মেনে চলবে।'],
+  ['In an emergency, organizers may call me on the number above and get medical help.', 'জরুরি অবস্থায় আয়োজকরা উপরের নম্বরে আমাকে ফোন করতে এবং চিকিৎসার ব্যবস্থা নিতে পারবেন।'],
+  ['I can withdraw this consent at any time by writing to info@mlbangladesh.org.', 'আমি যেকোনো সময় info@mlbangladesh.org ঠিকানায় লিখে এই সম্মতি প্রত্যাহার করতে পারি।'],
 ];
 
 export const tiers = [
-  ['Title', 'The lead partner for the whole festival, from the online qualifier to the Dhaka finals.'],
-  ['Gold', 'Backs the full event across both divisions.'],
-  ['Track / Challenge', 'Puts a theme or problem in front of students who choose to build for it.'],
-  ['In-kind / Credits', 'Gives things instead of money, such as hardware, software credits, space, food or printing.'],
+  ['Title', 'Lead partner, from the online qualifier to the finals.'],
+  ['Gold', 'Backs the full event, both divisions.'],
+  ['Track / Challenge', 'Sets a problem that students can choose to build for.'],
+  ['In-kind / Credits', 'Hardware, software credits, space, food or printing.'],
 ];
 
 export const faq = [
@@ -58,6 +72,8 @@ export const faq = [
     ['When is it?', 'Between July and September 2027. We will post exact dates here once they are fixed.'],
   ]],
   ['Parents', [
+    ['Do you need my permission?', 'Yes. Every student under 18 needs a parent or guardian to agree before they register, and to sign the consent form before the finals.'],
+    ['Can I change my mind?', 'Yes. Email info@mlbangladesh.org at any time to withdraw your consent.'],
     ['Is there any fee at any stage?', 'No. It is free to register, free to compete and free to attend the finals.'],
     ['My child is in grade 6. Is that too young?', 'No. Grade 6 is where the Junior division starts, and the finals are daytime-only so younger students can attend with your approval.'],
   ]],
