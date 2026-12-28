@@ -1,0 +1,11 @@
+---
+import { stickers, type StickerName } from '../data/stickers';
+interface Props { name: StickerName; class?: string }
+const { name, class: cls } = Astro.props;
+const { art } = stickers[name];
+---
+<svg class:list={['sticker', cls]} viewBox="-14 -14 228 228" aria-hidden="true">
+  <g class="cut-shadow" set:html={art} />
+  <g class="cut" set:html={art} />
+  <g set:html={art} />
+</svg>
