@@ -82,6 +82,7 @@ export function startCrew(canvas: HTMLCanvasElement) {
     crew.forEach((c, i) => {
       const j = hop((t - c.jumped) / 0.75), looking = pointer === null ? Math.sin(t * 0.5 + i * 1.9) * 0.3 : Math.max(-0.9, Math.min(0.9, (pointer - c.x) * 0.4));
       c.yaw += (looking - c.yaw) * (1 - Math.exp(-dt * 6));
+      if (pointer !== null && Math.abs(looking - c.yaw) > 0.004) lively = true;
       c.blink(t);
       // a wheelchair user spins on the spot instead of jumping
       const spin = c.rolls ? Math.max(0, Math.min(1, (t - c.jumped) / 0.9)) : 0, turn = spin * spin * (3 - 2 * spin) * Math.PI * 2;
@@ -95,6 +96,6 @@ export function startCrew(canvas: HTMLCanvasElement) {
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     canvas.classList.add('ready');
-    return lively || pointer !== null || (calm() ? false : 'idle');
+    return lively || (calm() ? false : 'idle');
   });
 }
