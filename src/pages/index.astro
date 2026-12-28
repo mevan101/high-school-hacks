@@ -59,9 +59,9 @@ const sheet = Object.keys(stickers) as StickerName[];
           </div>
         </div>
         <div class="hero-map">
-          <svg id="map" viewBox="0 0 720 1000" role="img" aria-label="Map of Bangladesh with its 64 districts painted in different colours">
+          <svg id="map" viewBox="0 0 720 1000" role="group" aria-label="Choose a district on the map">
             <g class="map-shadow">{districts.map((d) => <path d={d.d} />)}</g>
-            <g id="map-districts">{districts.map((d, i) => <path class={`c${d.color}`} d={d.d} data-i={i} />)}</g>
+            <g id="map-districts">{districts.map((d, i) => <path class={`c${d.color}${d.name === 'Dhaka' ? ' chosen' : ''}`} d={d.d} data-i={i} role="button" aria-label={d.name} aria-pressed={d.name === 'Dhaka' ? 'true' : 'false'} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}</g>
           </svg>
           <p id="map-tag" class="map-tag" aria-hidden="true"><b>Find your district</b></p>
           <Sticker name="rickshaw" class="s-rickshaw" />
