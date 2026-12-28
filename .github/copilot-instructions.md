@@ -21,6 +21,7 @@ Bangladesh as a painted wooden toy board. The districts are puzzle pieces, stude
 - Anek Latin for everything in English and Anek Bangla for Bangla (always with `lang="bn"`). Big headings are weight 800 and slightly condensed.
 - Never colour a district blue or teal in 3D: on the blue tray it looks like missing land.
 - The rickshaw follows photographs of real Dhaka rickshaws (hood appliqué, painted backboard, tinsel, bench behind the rider). Keep it that way, and keep religious imagery off it.
+- People are peg people: `person()` for close-ups, `crowdHead()` and `crowdHair()` for the crowd. Vary skin, hair and clothes with `SKIN` and `HAIR`; no arms, no jokes about anyone's looks.
 - New 3D objects are modelled in `src/scripts/three/` with the `paint()` material. No stock art, AI images, icon packs or emoji.
 
 Don't add ink outlines with hard offset shadows, gradients on surfaces, glass or blur effects, cards inside cards, grids of icon tiles, gray text on colour, small labels above headings, or dark-mode SaaS styling.

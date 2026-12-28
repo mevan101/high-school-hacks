@@ -21,7 +21,9 @@ const place = (el: Element) => {
   return at;
 };
 
+const root = document.documentElement;
 function loop(now: number) {
+  if (!root.classList.contains('motion')) { frame = 0; return; }
   const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
   frame = 0;

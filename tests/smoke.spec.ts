@@ -136,5 +136,46 @@ test('scrolling the journey swaps the words', async ({ page }) => {
     scrollTo(0, 0.42 * (el.offsetHeight - innerHeight));
   });
   await expect(page.getByRole('heading', { name: 'Every peg is a student' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await expect(page.locator('.hero')).toHaveCSS('--o', '0');
+  // links that have faded out can't take focus, but the words stay readable to a screen reader
+  await expect(page.locator('.hero .btn-main')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Start where you live' })).toHaveCount(1);
+});
+
+test('division tabs move with arrows, Home and End', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('tab', { name: /Juniors/ }).focus();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: /Seniors/ })).toBeFocused();
+  await expect(page.locator('#seniors')).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('tab', { name: /Juniors/ })).toBeFocused();
+});
+
+test('turning animation off keeps your place, without a reload', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const button = page.locator('#calm');
+  await button.click();
+  await expect(button).toHaveText('Turn on animation');
+  await expect(button).toBeInViewport();
+  await expect(button).toBeFocused();
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveClass(/motion/);
+});
+
+test('on a phone held sideways the caption leaves room for the picture, and the menu scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./');
+  const menu = page.locator('#menu-btn');
+  await menu.click();
+  const box = (await page.locator('#menu').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(390);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  for (const beat of await page.locator('.beat').all()) expect((await beat.boundingBox())!.width).toBeLessThan(844 / 2);
 });

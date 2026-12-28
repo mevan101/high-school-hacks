@@ -53,7 +53,7 @@ export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCan
       if (!m.visible) return;
       m.play(now / 1000, clamp(1.25 - Math.abs(across) * 2.2));
       m.position.set(x, floorY, 0);
-      m.scale.setScalar(size / 2.8);
+      m.scale.setScalar(size / 2.95);
       m.rotation.set(0.1, across * -1.5, clamp(speed * -0.05, -0.12, 0.12));
     });
     sun.position.set(-4, floorY + 11, 7);

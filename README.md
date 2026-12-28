@@ -39,6 +39,7 @@ Every pre-register button leads to `/join/`. Students under 18 can't continue un
 | Scroll effects and page behaviour | `src/scripts/site.ts`, `src/scripts/scroll.ts` |
 | 3D board, students, rickshaw ride | `src/scripts/three/journey.ts` |
 | 3D rickshaw, and its turntable | `src/scripts/three/rickshaw.ts`, `ride.ts` |
+| 3D student crew | `src/scripts/three/crew.ts` |
 | 3D fair toys | `src/scripts/three/toys.ts`, placed by `fair.ts` |
 | District shapes and names | `src/data/districts.json`, rebuilt with `scripts/districts.py` |
 

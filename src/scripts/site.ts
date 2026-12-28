@@ -1,4 +1,4 @@
-import { onTick, crossing, near, topOf, track, wake } from './scroll';
+import { onTick, crossing, near, topOf, track } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 
@@ -7,6 +7,8 @@ const menuBtn = $<HTMLButtonElement>('#menu-btn');
 const setMenu = (open: boolean) => menuBtn.setAttribute('aria-expanded', String(open));
 menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
 $('#menu').addEventListener('click', () => setMenu(false));
+$('.nav').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('.nav').contains(e.relatedTarget as Node)) setMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!$('.nav').contains(e.target as Node)) setMenu(false); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
@@ -23,14 +25,17 @@ function selectTab(tab: HTMLButtonElement) {
     t.tabIndex = on ? 0 : -1;
     $(`#${t.dataset.division}`).hidden = !on;
   }
-  $('#divisions').dataset.active = tab.dataset.division;
+  const section = $('#divisions');
+  if (section.dataset.active !== tab.dataset.division) section.dataset.switched = '';
+  section.dataset.active = tab.dataset.division;
 }
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => selectTab(tab));
   tab.addEventListener('keydown', (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    const next = tabs[(i + step + tabs.length) % tabs.length];
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
     selectTab(next);
     next.focus();
   });
@@ -143,17 +148,6 @@ $('#download').addEventListener('click', () => {
   });
 });
 
-/* Animation on or off, remembered until the tab closes */
-const calm = $('#calm');
-if (!document.documentElement.classList.contains('motion')) calm.textContent = 'Turn on animation';
-calm.addEventListener('click', () => {
-  if (document.documentElement.classList.contains('motion')) sessionStorage.setItem('calm', '1');
-  else sessionStorage.removeItem('calm');
-  scrollTo(0, 0);
-  location.reload();
-});
-calm.hidden = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /* Scroll: words light up, names slide, big letters widen */
 const root = document.documentElement;
 const journey = $('.journey'), stage = $('.stage'), festival = $('#festival');
@@ -177,7 +171,8 @@ function motion() {
       const o = Math.max(0, Math.min(1, seen));
       el.style.setProperty('--o', String(o));
       el.style.setProperty('--y', String(first || p > b ? -(1 - o) : 1 - o));
-      el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
+      // faded captions stay in the accessibility tree, so a screen reader can read the whole story; only links are taken out
+      el.classList.toggle('gone', o < 0.01);
     }
     journey.style.setProperty('--open', String(Math.min(1, p / 0.11)));
     let i = 0;
@@ -193,6 +188,23 @@ function motion() {
   for (const el of slides) if (near(el)) el.style.transform = `translate3d(${-25 + Number(el.dataset.slide) * (crossing(el) - 0.5) * 34}%,0,0)`;
   for (const el of wide) if (near(el)) el.style.setProperty('--wdth', String(75 + Math.min(1, crossing(el) * 1.9) * 50));
 }
+
+/* Animation on or off, remembered until the tab closes */
+const calm = $('#calm'), still = matchMedia('(prefers-reduced-motion: reduce)');
+calm.hidden = still.matches;
+if (!root.classList.contains('motion')) calm.textContent = 'Turn on animation';
+calm.addEventListener('click', () => {
+  if (root.classList.contains('motion')) return;
+  try { sessionStorage.removeItem('calm'); sessionStorage.setItem('back', '1'); } catch { /* nothing was stored */ }
+  location.reload();
+}, { capture: true });
+try {
+  if (sessionStorage.getItem('back')) {
+    sessionStorage.removeItem('back');
+    history.scrollRestoration = 'manual';
+    addEventListener('load', () => { calm.scrollIntoView({ block: 'center' }); calm.focus({ preventScroll: true }); history.scrollRestoration = 'auto'; });
+  }
+} catch { /* storage blocked */ }
 
 /* 3D scenes load only when motion is welcome, and each one only as it comes close */
 if (root.classList.contains('motion')) {
@@ -211,9 +223,19 @@ if (root.classList.contains('motion')) {
     root.classList.remove('motion');
     for (const { el } of beats) el.removeAttribute('style');
     for (const w of words) w.removeAttribute('style');
-    stage.removeAttribute('style');
-    wake();
+    for (const el of [stage, journey, $('.rail'), ...slides, ...wide]) el.removeAttribute('style');
+    calm.textContent = 'Turn on animation';
   };
+  for (const b of $$('[data-calm]')) b.addEventListener('click', () => {
+    if (!root.classList.contains('motion')) return;
+    try { sessionStorage.setItem('calm', '1'); } catch { /* storage blocked: off for this visit only */ }
+    // the page gets much shorter, so hold on to the place: the button itself, or the start of the story
+    const at = b === calm ? b.getBoundingClientRect().top : null;
+    plain();
+    if (at === null) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
+    else scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' });
+  });
+  still.addEventListener('change', () => { if (still.matches) { plain(); calm.hidden = true; } });
   document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
     startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
   }).catch(plain);
@@ -231,5 +253,10 @@ if (root.classList.contains('motion')) {
     }).catch(() => {});
   }, { rootMargin: '100% 0px' });
   soon.observe($('#sticker'));
+  new IntersectionObserver(([e], io) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    import('./three/crew').then(({ startCrew }) => startCrew($<HTMLCanvasElement>('#crew-toys'))).catch(() => {});
+  }, { rootMargin: '100% 0px' }).observe($('#crew'));
   $('#turn').addEventListener('click', () => ride?.turn());
 }

@@ -18,7 +18,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
-    <meta name="theme-color" content="#a5def2" />
+    <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -33,7 +33,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
       <a class="logo" href={home ? '#top' : base}>High School Hacks</a>
       <slot name="nav"><a class="back" href={base}>Back to the site</a></slot>
     </header>
-    <main id="main"><slot /></main>
+    <main id="main" tabindex="-1"><slot /></main>
     <footer>
       <div class="wrap">
         <p>Organized by <a href="https://mlbangladesh.org">Machine Learning Bangladesh</a>, led by young people.</p>

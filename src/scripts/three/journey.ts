@@ -1,5 +1,5 @@
 // Scroll scene 1: the 64 districts as a wooden puzzle, 1,000 students, the ride to Dhaka and the kites over the fair.
-import { THREE, C, paint, makeStage, mesh, box, group, peg, tube, bake, canvasTexture, pegGeometry, tent, clamp, ease, span, type Vec } from './kit';
+import { THREE, C, paint, makeStage, mesh, box, group, peg, tube, bake, canvasTexture, pegGeometry, crowdHead, crowdHair, SKIN, HAIR, tent, clamp, ease, span, type Vec } from './kit';
 import { rickshaw } from './rickshaw';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { onTick, track as follow, near, wake } from '../scroll';
@@ -120,16 +120,27 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     }
     for (const [x, z] of mine) { home.push(new THREE.Vector3(x, TOP, z)); owner.push(i); }
   });
-  const pegs = new THREE.InstancedMesh(pegGeometry(innerWidth < 700 ? 7 : 10), new THREE.MeshStandardMaterial({ roughness: 0.4 }), COUNT);
+  const seg = innerWidth < 700 ? 7 : 10;
+  const pegs = new THREE.InstancedMesh(pegGeometry(seg), new THREE.MeshStandardMaterial({ roughness: 0.4 }), COUNT);
+  const heads = new THREE.InstancedMesh(crowdHead(seg), new THREE.MeshStandardMaterial({ roughness: 0.45, vertexColors: true }), COUNT);
+  const hair = new THREE.InstancedMesh(crowdHair(seg), new THREE.MeshStandardMaterial({ roughness: 0.5 }), COUNT);
+  const crowdParts = [pegs, heads, hair];
   pegs.castShadow = true;
-  pegs.frustumCulled = false;
-  board.add(pegs);
+  heads.castShadow = seg > 7; // a head's shadow is a few pixels, not worth a phone's time
+  for (const m of crowdParts) m.frustumCulled = false;
+  board.add(...crowdParts);
   const baseColor = home.map((_, k) => {
     const under = COLORS[shapes[owner[k]].color];
     const pool = [C.ink, C.yolk, C.white].filter((c) => c !== under);
     return new THREE.Color(pool[k % pool.length]);
   });
   const pinkPeg = new THREE.Color(C.pink), order = home.map(() => rand());
+  const scarves = [C.pink, C.teal, C.red, C.yolk].map((c) => new THREE.Color(c)), skins = SKIN.map((c) => new THREE.Color(c)), dark = HAIR.map((c) => new THREE.Color(c));
+  home.forEach((_, k) => {
+    heads.setColorAt(k, skins[Math.floor(order[k] * 997) % skins.length]);
+    hair.setColorAt(k, k % 5 < 2 ? scarves[Math.floor(k / 5 + (k % 5) * 2) % 4] : dark[k % 3]);
+  });
+  const GREET = -0.98, FINALE = -2.32 + Math.PI * 2; // yaw that faces the camera in the crowd view, and at the fair after one full turn
 
   const hub = centers[shapes.findIndex((s) => s.name === 'Dhaka')];
   const deckY = TOP + 0.62, seat = new Map<number, THREE.Vector3>();
@@ -218,6 +229,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
 
   const at = follow(track);
   let p = at.p, intro = p > 0.04 ? 2.4 : 0, first = true, width = 0, height = 0;
+  const upright = matchMedia('(max-aspect-ratio: 9/10)'); // the same test the stylesheet uses to put the words under the picture
   let turnAt = -1, pegsAt = '', rideAt = '';
 
   function draw(now: number, moving: boolean) {
@@ -239,39 +251,47 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
 
     const pop = clamp((p - 0.26) / 0.13), turn = clamp((p - 0.43) / 0.06), fly = clamp((p - 0.69) / 0.18);
     // the crowd stands still most of the time, so its thousand matrices are only rebuilt when it moves
-    const pegsKey = `${pop}|${turn}|${fly}|${rise}`, crowd = pegsKey !== pegsAt;
+    const showRick = span(p, 0.47, 0.53);
+    path.getPointAt(go, v);
+    const pegsKey = `${pop}|${turn}|${fly}|${rise}|${showRick}|${go}`, crowd = pegsKey !== pegsAt;
     pegsAt = pegsKey;
     if (crowd) for (let k = 0; k < COUNT; k++) {
       const h = home[k], delay = ((h.z + 5) / 10) * 0.6 + order[k] * 0.15;
       let s = clamp((pop - delay * 0.75) / 0.3);
       s = s < 1 ? s * (1 + Math.sin(s * Math.PI) * 0.5) : 1;
       const dest = seat.get(k);
-      let size = dest ? 0.24 : 0.2;
+      let size = dest ? 0.24 : 0.2, yaw = GREET + (order[k] - 0.5) * 1.5, jump = 0;
+      if (showRick > 0) {
+        // everyone turns to watch the rickshaw, and the nearest ones jump as it goes by
+        const dx = v.x - h.x, dz = v.z - h.z, far = Math.hypot(dx, dz), watch = showRick * clamp(1.6 - far / 1.6);
+        const swing = Math.atan2(-dz, dx) - yaw;
+        yaw += Math.atan2(Math.sin(swing), Math.cos(swing)) * watch;
+        jump = Math.abs(Math.sin(go * 70 + order[k] * 6)) * 0.07 * showRick * clamp(1.3 - far) * (go < 1 ? 1 : 0);
+      }
       if (dest) {
         const f = clamp((fly - order[k] * 0.35) / 0.65), e = ease(f);
         o.position.lerpVectors(h, dest, e);
         o.position.y += Math.sin(f * Math.PI) * (0.6 + order[k] * 1.1);
-        o.rotation.set(0, order[k] * 6 + e * 5, 0);
+        o.position.y += jump * (1 - f);
+        o.rotation.set(0, yaw + (FINALE + (order[k] - 0.5) * 0.9 - yaw) * e, 0);
         size += Math.sin(turn * Math.PI) * 0.08;
       } else {
         o.position.copy(h);
-        o.rotation.set(0, order[k] * 6, 0);
+        o.position.y += jump;
+        o.rotation.set(0, yaw, 0);
         if (Math.hypot(h.x - hub[0], h.z - hub[1]) < 1.75) s *= 1 - rise;
       }
       o.scale.setScalar(Math.max(0.0001, s * size));
       o.updateMatrix();
-      pegs.setMatrixAt(k, o.matrix);
+      for (const m of crowdParts) m.setMatrixAt(k, o.matrix);
     }
-    if (crowd) pegs.instanceMatrix.needsUpdate = true;
-    pegs.visible = pop > 0;
+    for (const m of crowdParts) { if (crowd) m.instanceMatrix.needsUpdate = true; m.visible = pop > 0; }
     if (turnAt !== turn) {
       turnAt = turn;
       for (let k = 0; k < COUNT; k++) pegs.setColorAt(k, seat.has(k) ? baseColor[k].clone().lerp(pinkPeg, turn) : baseColor[k]);
       pegs.instanceColor!.needsUpdate = true;
     }
 
-    const showRick = span(p, 0.47, 0.53);
-    path.getPointAt(go, v);
     path.getTangentAt(go, tan);
     rick.position.copy(v);
     rick.position.y += Math.abs(Math.sin(go * long * 5)) * 0.018 * (go < 1 ? 1 : 0);
@@ -323,7 +343,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     }
 
     // camera
-    const c = read(p), tall = camera.aspect < 0.9, near2 = c.follow;
+    const c = read(p), tall = upright.matches, near2 = c.follow;
     const target = new THREE.Vector3(...c.t);
     const anchor = v.clone().lerp(new THREE.Vector3(hub[0], TOP, hub[1]), span(p, 0.72, 0.84));
     target.addScaledVector(anchor, near2);

@@ -29,7 +29,7 @@ export const events = [
   ['Expo demos', 'Like a science fair. People walk up, you show them the thing.'],
   ['Hardware and AI petting zoo', 'Gadgets and models you’re allowed to poke.'],
   ['UI and meme speedruns', 'One prompt, one short timer, everyone watching.'],
-  ['Live mini-games', 'For when your code has stopped compiling.'],
+  ['Live mini-\u2060games', 'For when your code has stopped compiling.'],
   ['Sticker trading', 'Bring some, swap some, cover your laptop.'],
   ['Instant photo booth', 'Go in with your team, come out with a photo.'],
   ['Workshops', 'Learn it in the morning, use it the same day.'],
@@ -83,6 +83,6 @@ export const faq = [
   ]],
   ['Student crew', [
     ['Who runs this?', 'It is organized by Machine Learning Bangladesh and led by young people from high schools and colleges.'],
-    ['Can I help organize?', 'Yes. We are looking for high school and college students, from any district. Applications open on this page.'],
+    ['Can I help organize?', 'Yes. We are looking for high school and college students, from any district. Applications will open on this page.'],
   ]],
 ] as [string, [string, string][]][];
