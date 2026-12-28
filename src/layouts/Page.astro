@@ -1,0 +1,46 @@
+---
+import '@fontsource-variable/anek-latin/wdth.css';
+import '@fontsource-variable/anek-bangla/wght.css';
+import '../styles/site.css';
+import { email } from '../site.config';
+
+interface Props { title: string; description: string; home?: boolean }
+const { title, description, home = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const url = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <meta name="theme-color" content="#a5def2" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL(`${base}og.png`, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="logo" href={home ? '#top' : base}>High School Hacks</a>
+      <slot name="nav"><a class="back" href={base}>Back to the site</a></slot>
+    </header>
+    <main id="main"><slot /></main>
+    <footer>
+      <div class="wrap">
+        <p>Organized by <a href="https://mlbangladesh.org">Machine Learning Bangladesh</a>, led by young people.</p>
+        <p class="foot-links"><a href={`mailto:${email}`}>{email}</a> <a href={`${base}join/`}>Pre-register</a> <a href={`${base}consent/`}>Parent consent form</a> <a href="https://github.com/mevan101/high-school-hacks">Site source</a></p>
+        <slot name="footer" />
+      </div>
+      {home && <p class="wordmark" aria-hidden="true" data-widen>High School Hacks</p>}
+    </footer>
+  </body>
+</html>

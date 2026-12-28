@@ -1,11 +1,14 @@
-// Scroll scene 1: the 64 districts as a wooden puzzle, 1,000 students, and the ride to Dhaka.
-import { THREE, C, paint, makeStage, mesh, box, group, pegGeometry, rickshaw, tent, clamp, ease, span, type Vec } from './kit';
-import { onTick, progress, near, wake } from '../scroll';
+// Scroll scene 1: the 64 districts as a wooden puzzle, 1,000 students, the ride to Dhaka and the kites over the fair.
+import { THREE, C, paint, makeStage, mesh, box, group, peg, tube, bake, canvasTexture, pegGeometry, tent, clamp, ease, span, type Vec } from './kit';
+import { rickshaw } from './rickshaw';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { onTick, track as follow, near, wake } from '../scroll';
 
 export interface Shape { name: string; bn: string; color: number; d: string }
 type Pt = [number, number];
 const TOP = 0.36; // height of a district piece
-const COLORS = [C.pink, C.teal, C.red, C.white, C.orange];
+// no blues: a blue piece on a blue board looks like missing land
+const COLORS = [C.pink, C.green, C.red, C.white, C.orange];
 const STOPS = ['Panchagarh', 'Nilphamari', 'Rangpur', 'Bogura', 'Sirajganj', 'Tangail', 'Gazipur', 'Dhaka'];
 
 const toWorld = ([x, y]: Pt): Pt => [(x - 360) / 100, (y - 500) / 100];
@@ -47,11 +50,24 @@ const VIEWS: View[] = [
 ];
 
 export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shapes: Shape[], label: (i: number | null, x?: number, y?: number) => void) {
-  const { renderer, scene, camera, sun, resize } = makeStage(canvas, 30);
+  const { renderer, scene, camera, sun, resize, tune, calm: struggling } = makeStage(canvas, 30);
   const board = new THREE.Group();
   scene.add(board);
 
-  // tray
+  // tray, with painted ripples that drift
+  const water = canvasTexture(512, 512, (c) => {
+    c.fillStyle = '#2f9fcb';
+    c.fillRect(0, 0, 512, 512);
+    c.strokeStyle = '#58b9dd';
+    c.lineWidth = 9;
+    c.lineCap = 'round';
+    for (const [x, y] of [[60, 70], [300, 40], [190, 190], [420, 230], [70, 330], [310, 370], [180, 470]]) { c.beginPath(); c.arc(x - 26, y, 26, Math.PI * 1.15, Math.PI * 1.85); c.arc(x + 26, y, 26, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+  });
+  water.wrapS = water.wrapT = THREE.RepeatWrapping;
+  water.repeat.set(6, 7.8);
+  const sea = mesh(new THREE.PlaneGeometry(8.16, 10.56), new THREE.MeshStandardMaterial({ map: water, roughness: 0.3 }), [0, -0.022, 0], [-Math.PI / 2, 0, 0]);
+  sea.castShadow = false;
+  board.add(sea);
   board.add(box(8.6, 0.34, 11, C.white, [0, -0.22, 0], undefined, 0.16), box(8.2, 0.1, 10.6, '#2f9fcb', [0, -0.075, 0], undefined, 0.05));
 
   // districts
@@ -69,18 +85,21 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     }
     return best;
   });
-  const pieces = polys.map((poly, i) => {
-    const geo = new THREE.ExtrudeGeometry(poly.filter((r) => r.length > 2 && area(r) > 0.0008).map((r) => new THREE.Shape(r.map(([x, y]) => new THREE.Vector2(x, y)))), {
-      depth: TOP - 0.05, bevelEnabled: true, bevelThickness: 0.028, bevelSize: 0.02, bevelOffset: -0.03, bevelSegments: 2, steps: 1,
+  // all 64 in one draw call; each still moves on its own
+  const cuts = polys.map((poly) => {
+    const geo = new THREE.ExtrudeGeometry(poly.filter((r) => r.length > 2).map((r) => new THREE.Shape(r.map(([x, y]) => new THREE.Vector2(x, y)))), {
+      depth: TOP - 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.012, bevelOffset: -0.014, bevelSegments: 1, steps: 1,
     });
     geo.rotateX(Math.PI / 2);
     geo.translate(0, TOP - 0.03, 0);
-    const m = mesh(geo, COLORS[shapes[i].color]);
-    m.userData.i = i;
-    board.add(m);
-    return m;
+    return geo;
   });
-  const lift = new Float32Array(shapes.length);
+  const pieces = new THREE.BatchedMesh(cuts.length, cuts.reduce((n, g) => n + g.attributes.position.count, 0), 0, new THREE.MeshStandardMaterial({ roughness: 0.36 }));
+  pieces.castShadow = pieces.receiveShadow = true;
+  pieces.frustumCulled = pieces.perObjectFrustumCulled = pieces.sortObjects = false;
+  cuts.forEach((g, i) => { pieces.setColorAt(pieces.addInstance(pieces.addGeometry(g)), new THREE.Color(COLORS[shapes[i].color])); g.dispose(); });
+  board.add(pieces);
+  const lift = new Float32Array(shapes.length), heights = new Float32Array(shapes.length).fill(-1), slide = new THREE.Matrix4();
 
   // route and rickshaw
   const path = new THREE.CatmullRomCurve3(STOPS.map((n) => { const [x, z] = centers[shapes.findIndex((s) => s.name === n)]; return new THREE.Vector3(x, TOP, z); }));
@@ -129,16 +148,51 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
   const fair = tent(1.62, 0.98);
   fair.position.set(hub[0], deckY, hub[1]);
   const mid = group(box(0.42, 0.2, 0.42, C.teal, [0, 0.1, 0]), box(0.3, 0.02, 0.22, C.ink, [0, 0.215, 0.02]), box(0.3, 0.2, 0.018, C.yolk, [0, 0.31, -0.1], [-0.25, 0, 0]));
-  fair.add(mid);
+  const roof = bake(fair);
+  fair.clear();
+  fair.add(roof, mid);
   board.add(fair);
 
   // the ride
   const long = path.getLength();
-  const dash = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.022, 0.09, 4, 8).rotateZ(Math.PI / 2), paint(C.ink), 42);
+  const dash = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.022, 0.09, 4, 8).rotateZ(Math.PI / 2), paint(C.ink), 25);
   const o = new THREE.Object3D(), v = new THREE.Vector3(), tan = new THREE.Vector3();
   board.add(dash);
-  const { root: rick, roll } = rickshaw();
+  const { root: rick, roll, sway } = rickshaw();
   board.add(rick);
+
+  // nouka: country boats with patched sails, out in the bay
+  const boats = [[C.red, 0.05, 4.2, 0.5], [C.yolk, 2.0, 3.0, 0.42], [C.white, -2.7, 4.3, 0.45]].map(([color, x, z, s]) => {
+    const hull = new THREE.Shape();
+    hull.moveTo(-0.95, 0.42); hull.quadraticCurveTo(0, -0.3, 0.95, 0.42); hull.quadraticCurveTo(0, 0.1, -0.95, 0.42);
+    const wide = new THREE.ExtrudeGeometry(hull, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 16 });
+    wide.translate(0, 0, -0.13);
+    const sail = new THREE.CylinderGeometry(0.75, 0.6, 0.95, 12, 1, true, -0.62, 1.24);
+    sail.translate(0, 0, -0.62);
+    const boat = bake(group(mesh(wide, '#7a4320'), tube([0, 0.1, 0], [0, 1.5, 0], 0.022, C.wood), mesh(sail, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.7 }), [0, 0.95, 0], [0, Math.PI / 2, 0]), peg(C.teal, 0.5, [-0.62, 0.14, 0], 'cap', C.wood)));
+    boat.scale.setScalar(s as number);
+    board.add(boat);
+    return { boat, x: x as number, z: z as number };
+  });
+
+  // kites over the finals, as on a Dhaka rooftop in winter
+  const KITES = 110;
+  const diamond = new THREE.BufferGeometry();
+  diamond.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, -0.42, 0, 0.05, 0.42, 0, 0.05, -0.42, 0, 0.05, 0, -0.5, 0, 0.42, 0, 0.05], 3));
+  diamond.computeVertexNormals();
+  const ribbon = new THREE.PlaneGeometry(0.07, 1.1, 1, 8).toNonIndexed();
+  { const q = ribbon.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + Math.sin(q.getY(i) * 9) * 0.09); }
+  ribbon.translate(0, -1.02, 0);
+  ribbon.deleteAttribute('uv');
+  const kites = new THREE.InstancedMesh(mergeGeometries([diamond, ribbon])!, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), KITES);
+  kites.frustumCulled = false;
+  kites.visible = false;
+  const air = Array.from({ length: KITES }, (_, i) => {
+    kites.setColorAt(i, new THREE.Color([C.pink, C.yolk, C.white, C.teal, C.red, C.green][i % 6]));
+    const a = rand() * 6.283, r = 1.1 + rand() * 4.6;
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 2.1 + rand() * 3.6, s: 0.2 + rand() * 0.17, k: rand() };
+  });
+  board.add(kites);
 
   // hovering a district in the opening view
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(9, 9), tilt = new THREE.Vector2(), aim = new THREE.Vector2();
@@ -162,24 +216,32 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     return { t: a.t.map((x, n) => mix(x, b.t[n])) as Vec, d: mix(a.d, b.d), az: mix(a.az, b.az), el: mix(a.el, b.el), s: mix(a.s, b.s), follow: mix(a.follow ?? 0, b.follow ?? 0) };
   };
 
-  let p = progress(track), intro = p > 0.04 ? 2.4 : 0, first = true, width = 0, height = 0;
-  const colorsAt = { v: -1 };
+  const at = follow(track);
+  let p = at.p, intro = p > 0.04 ? 2.4 : 0, first = true, width = 0, height = 0;
+  let turnAt = -1, pegsAt = '', rideAt = '';
 
-  function draw(now: number) {
+  function draw(now: number, moving: boolean) {
     const start = 1 - Math.pow(1 - clamp(intro / 1.5), 3);
     const rise = span(p, 0.75, 0.84), go = span(p, 0.52, 0.76), wave = clamp((p - 0.1) / 0.14);
 
-    pieces.forEach((m, i) => {
-      const [, z] = centers[i], delay = (z + 5) / 10;
+    centers.forEach(([, z], i) => {
+      const delay = (z + 5) / 10;
       const drop = clamp(intro * 1.15 - delay * 0.75), settle = 1 - Math.pow(1 - drop, 4);
       const w = wave > 0 && wave < 1 ? Math.max(0, Math.sin(clamp((wave * 1.7 - delay) / 0.7) * Math.PI)) * 0.55 : 0;
       lift[i] += ((hover === i ? 0.32 : 0) - lift[i]) * 0.22;
-      m.position.y = (1 - settle) * 3.2 + w + lift[i];
-      m.visible = drop > 0;
+      if (lift[i] < 0.0005) lift[i] = 0;
+      const y = (1 - settle) * 3.2 + w + lift[i];
+      if (y === heights[i]) return;
+      heights[i] = y;
+      pieces.setMatrixAt(i, slide.makeTranslation(0, y, 0));
+      pieces.setVisibleAt(i, drop > 0);
     });
 
     const pop = clamp((p - 0.26) / 0.13), turn = clamp((p - 0.43) / 0.06), fly = clamp((p - 0.69) / 0.18);
-    for (let k = 0; k < COUNT; k++) {
+    // the crowd stands still most of the time, so its thousand matrices are only rebuilt when it moves
+    const pegsKey = `${pop}|${turn}|${fly}|${rise}`, crowd = pegsKey !== pegsAt;
+    pegsAt = pegsKey;
+    if (crowd) for (let k = 0; k < COUNT; k++) {
       const h = home[k], delay = ((h.z + 5) / 10) * 0.6 + order[k] * 0.15;
       let s = clamp((pop - delay * 0.75) / 0.3);
       s = s < 1 ? s * (1 + Math.sin(s * Math.PI) * 0.5) : 1;
@@ -200,10 +262,10 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
       o.updateMatrix();
       pegs.setMatrixAt(k, o.matrix);
     }
-    pegs.instanceMatrix.needsUpdate = true;
+    if (crowd) pegs.instanceMatrix.needsUpdate = true;
     pegs.visible = pop > 0;
-    if (colorsAt.v !== turn) {
-      colorsAt.v = turn;
+    if (turnAt !== turn) {
+      turnAt = turn;
       for (let k = 0; k < COUNT; k++) pegs.setColorAt(k, seat.has(k) ? baseColor[k].clone().lerp(pinkPeg, turn) : baseColor[k]);
       pegs.instanceColor!.needsUpdate = true;
     }
@@ -214,10 +276,12 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     rick.position.copy(v);
     rick.position.y += Math.abs(Math.sin(go * long * 5)) * 0.018 * (go < 1 ? 1 : 0);
     rick.rotation.y = Math.atan2(-tan.z, tan.x);
-    rick.scale.setScalar(Math.max(0.0001, showRick * 1.05));
+    rick.scale.setScalar(Math.max(0.0001, showRick * 0.86));
     rick.visible = showRick > 0;
-    roll((go * long) / 1.05);
-    for (let i = 0; i < dash.count; i++) {
+    roll((go * long) / 0.86);
+    const rideKey = String(showRick), laid = rideKey === rideAt;
+    rideAt = rideKey;
+    if (!laid) for (let i = 0; i < dash.count; i++) {
       const u = (i + 0.5) / dash.count, on = clamp((showRick * 1.4 - u) * 8);
       path.getPointAt(u, o.position);
       path.getTangentAt(u, tan);
@@ -227,13 +291,36 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
       o.updateMatrix();
       dash.setMatrixAt(i, o.matrix);
     }
-    dash.instanceMatrix.needsUpdate = true;
+    if (!laid) dash.instanceMatrix.needsUpdate = true;
     dash.visible = showRick > 0;
 
     fair.visible = rise > 0;
     fair.position.y = deckY - (1 - rise) * 0.9;
     fair.scale.set(0.2 + 0.8 * rise, Math.max(0.001, rise), 0.2 + 0.8 * rise);
     mid.rotation.y = now * 0.0002 + p * 9;
+
+    // life in the background
+    const t = now / 1000;
+    water.offset.set(t * 0.012, Math.sin(t * 0.3) * 0.03);
+    boats.forEach(({ boat, x, z }, i) => {
+      const a = t * 0.12 + i * 2.1;
+      boat.position.set(x + Math.sin(a) * 0.28, 0.015 + Math.sin(t * 1.7 + i) * 0.012, z + Math.cos(a) * 0.1);
+      boat.rotation.set(Math.sin(t * 1.3 + i) * 0.05, 0.15 + (1 - clamp(Math.cos(a) * 3, -1, 1)) * (Math.PI / 2), Math.sin(t * 1.7 + i) * 0.05);
+    });
+    if (rick.visible) sway(t, clamp((at.goal - at.p) * 5, -0.35, 0.35));
+    const soar = clamp((p - 0.83) / 0.17);
+    kites.visible = soar > 0;
+    if (kites.visible) {
+      air.forEach((q, i) => {
+        const e = 1 - Math.pow(1 - clamp((soar - q.k * 0.4) / 0.6), 3), w = t * (0.7 + q.k * 0.5) + q.k * 20;
+        o.position.set(hub[0] + q.x * (0.25 + 0.75 * e) + Math.sin(w) * 0.16, TOP + 0.3 + q.y * e + Math.sin(w * 1.3) * 0.1, hub[1] + q.z * (0.25 + 0.75 * e));
+        o.rotation.set(-0.35 + Math.sin(w * 1.1) * 0.16, camera.rotation.y + Math.sin(w * 0.8) * 0.4, Math.sin(w) * 0.32);
+        o.scale.setScalar(Math.max(0.0001, q.s * Math.min(1, e * 3)));
+        o.updateMatrix();
+        kites.setMatrixAt(i, o.matrix);
+      });
+      kites.instanceMatrix.needsUpdate = true;
+    }
 
     // camera
     const c = read(p), tall = camera.aspect < 0.9, near2 = c.follow;
@@ -246,7 +333,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     camera.position.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
     camera.lookAt(target);
     // on phones the words sit under the picture, so the subject moves up instead of sideways
-    camera.setViewOffset(width, height, tall ? 0 : -c.s * width, tall ? height * (-0.035 + 0.19 * span(p, 0.04, 0.16)) : 0, width, height);
+    camera.setViewOffset(width, height, tall ? 0 : -c.s * width, tall ? height * (0.01 + 0.145 * span(p, 0.04, 0.16)) : 0, width, height);
     const reach = 7.6 - near2 * 4.2;
     const shadow = sun.shadow.camera;
     shadow.left = shadow.bottom = -reach;
@@ -257,6 +344,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     sun.target.position.set(target.x * near2, 0, target.z * near2);
     sun.position.copy(sun.target.position).add(new THREE.Vector3(-7, 13, 5));
 
+    renderer.shadowMap.needsUpdate ||= moving;
     renderer.render(scene, camera);
   }
 
@@ -265,8 +353,8 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     let hit = -1;
     if (p < 0.24 && intro > 1.6 && Math.abs(mouse.x) <= 1) {
       ray.setFromCamera(mouse, camera);
-      const [f] = ray.intersectObjects(pieces);
-      if (f) hit = f.object.userData.i;
+      const [f] = ray.intersectObject(pieces);
+      if (f) hit = f.batchId!;
     }
     if (hit !== hover || hit >= 0) {
       hover = hit;
@@ -275,7 +363,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     }
   }
 
-  onTick((dt) => {
+  onTick((dt, now) => {
     if (!near(track)) return false;
     if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
       width = canvas.clientWidth;
@@ -283,16 +371,19 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
       resize();
       first = true;
     }
-    const goal = progress(track), k = 1 - Math.exp(-dt * 7);
     const wasP = p;
-    p = Math.abs(goal - p) < 0.00005 ? goal : p + (goal - p) * k;
+    p = at.p;
     tilt.lerp(aim, 1 - Math.exp(-dt * 5));
+    const landing = intro < 2.4;
     intro = p > 0.09 ? 2.4 : Math.min(2.4, intro + dt);
     if (moved || (wasP !== p && hover >= 0)) pick();
-    const busy = intro < 2.4 || p !== goal || tilt.distanceTo(aim) > 0.002 || pieces.some((_, i) => Math.abs(lift[i] - (hover === i ? 0.32 : 0)) > 0.002);
-    if (busy || first || wasP !== p) draw(performance.now());
+    const lifting = centers.some((_, i) => Math.abs(lift[i] - (hover === i ? 0.32 : 0)) > 0.002);
+    const busy = landing || wasP !== p || p !== at.goal || lifting || tilt.distanceTo(aim) > 0.002;
+    if (busy) tune(dt);
+    draw(now, first || landing || wasP !== p || lifting);
     if (first) canvas.classList.add('ready');
     first = false;
-    return busy;
+    // water, boats and tassels keep moving gently, unless the device is already working hard
+    return busy || (struggling() ? false : 'idle');
   });
 }

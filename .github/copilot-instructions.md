@@ -10,6 +10,7 @@ Use only facts already in `src/data/content.ts` and `src/pages/index.astro`, or 
 - Dates are "Summer 2027, dates to be announced" (July to September).
 - 1,000 registrations and 500 projects are targets, so write "aiming for".
 - HCB fiscal sponsorship is planned, not confirmed. Don't say donations are tax-deductible today.
+- Every student under 18 needs a parent's or guardian's consent to register and a signed form before the finals. All pre-register links go to `/join/`; never link the form directly or weaken that step.
 - Most visitors are minors. Don't add analytics, trackers or forms that collect data on this site.
 
 ## Look
@@ -18,17 +19,23 @@ Bangladesh as a painted wooden toy board. The districts are puzzle pieces, stude
 
 - Use the colour variables in `src/styles/site.css`. Each section is one full-width field of flat colour.
 - Anek Latin for everything in English and Anek Bangla for Bangla (always with `lang="bn"`). Big headings are weight 800 and slightly condensed.
+- Never colour a district blue or teal in 3D: on the blue tray it looks like missing land.
+- The rickshaw follows photographs of real Dhaka rickshaws (hood appliqué, painted backboard, tinsel, bench behind the rider). Keep it that way, and keep religious imagery off it.
 - New 3D objects are modelled in `src/scripts/three/` with the `paint()` material. No stock art, AI images, icon packs or emoji.
 
 Don't add ink outlines with hard offset shadows, gradients on surfaces, glass or blur effects, cards inside cards, grids of icon tiles, gray text on colour, small labels above headings, or dark-mode SaaS styling.
 
 ## Words
 
+Keep it short: one or two sentences per block. Readers are 11 and up, and many parents read Bangla first.
+
 Plain and specific, the way a student organizer would say it. No "unleash", "empower", "innovators of tomorrow" or similar.
 
 ## Motion and access
 
 - Scroll motion must show something about the event. Two pinned scenes (`.journey`, `.festival`) are enough; don't add fade-in reveals to other sections.
+- Captions and 3D read the same eased position from `track()`. Don't read `scrollY` or measure elements inside a frame.
+- `bake()` still models, instance repeats, and check draw calls when you add anything.
 - Never take over native scrolling. Draw only while a scene is on screen and something changed (`onTick` in `src/scripts/scroll.ts`).
 - With `prefers-reduced-motion` or no WebGL, the `.motion` class is absent and the page must read fully with stills.
 - Everything works by keyboard, text contrast is at least 4.5:1, touch targets are about 44px.

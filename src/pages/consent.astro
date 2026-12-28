@@ -1,0 +1,35 @@
+---
+import Page from '../layouts/Page.astro';
+import { formTerms } from '../data/content';
+import { email } from '../site.config';
+const student = [['Student’s full name', 'শিক্ষার্থীর পুরো নাম', true], ['School', 'স্কুল', true], ['Grade', 'শ্রেণি'], ['District', 'জেলা']] as [string, string, boolean?][];
+const guardian = [['Parent’s or guardian’s full name', 'অভিভাবকের পুরো নাম', true], ['Relation to the student', 'সম্পর্ক'], ['Phone, for emergencies', 'জরুরি ফোন নম্বর']] as [string, string, boolean?][];
+const sign = [['Parent’s or guardian’s signature', 'অভিভাবকের স্বাক্ষর'], ['Date', 'তারিখ'], ['Student’s signature', 'শিক্ষার্থীর স্বাক্ষর'], ['Date', 'তারিখ']] as [string, string, boolean?][];
+---
+<Page title="Parent consent form | High School Hacks 2027" description="The consent form a parent or guardian signs for every High School Hacks student under 18.">
+  <section class="sheet">
+    <div class="wrap">
+      <h1>Parent consent form</h1>
+      <p class="big no-print">For every student under 18. This is a draft, so you can see what we’ll ask. Please don’t send it in yet.</p>
+      <button class="btn btn-main no-print" id="print" type="button">Print or save as PDF</button>
+      <div class="paper">
+        <p><b>High School Hacks 2027. Draft, not final.</b></p>
+        <h2>Student</h2>
+        <dl class="lines">{student.map(([en, bn, full]) => <div class:list={{ full }}><dt>{en} <span lang="bn">{bn}</span></dt><dd></dd></div>)}</dl>
+        <h2>Parent or guardian</h2>
+        <dl class="lines">{guardian.map(([en, bn, full]) => <div class:list={{ full }}><dt>{en} <span lang="bn">{bn}</span></dt><dd></dd></div>)}</dl>
+        <h2>I agree that</h2>
+        <ol>{formTerms.map(([en, bn]) => <li>{en}<span lang="bn">{bn}</span></li>)}</ol>
+        <h2>Photos and video</h2>
+        <p>May we publish photos or video that show this student? Saying no does not affect taking part. <span lang="bn" class="bn-text">ছবি বা ভিডিও প্রকাশে সম্মতি না দিলেও অংশ নেওয়া যাবে।</span></p>
+        <p class="boxes"><span>Yes, you may</span><span>No, please don’t</span></p>
+        <h2>Signatures</h2>
+        <dl class="lines">{sign.map(([en, bn]) => <div><dt>{en} <span lang="bn">{bn}</span></dt><dd></dd></div>)}</dl>
+      </div>
+      <p class="small no-print">Questions? Write to <a href={`mailto:${email}`}>{email}</a>.</p>
+    </div>
+  </section>
+  <script>
+    document.querySelector('#print')!.addEventListener('click', () => print());
+  </script>
+</Page>

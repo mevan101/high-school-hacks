@@ -1,0 +1,59 @@
+---
+import Page from '../layouts/Page.astro';
+import { consent } from '../data/content';
+import { links, email } from '../site.config';
+const base = import.meta.env.BASE_URL;
+const ages = [['minor', 'I’m a student under 18', 'আমি শিক্ষার্থী, বয়স ১৮ বছরের কম'], ['adult', 'I’m a student and I’m 18 or older', 'আমি শিক্ষার্থী, বয়স ১৮ বা তার বেশি'], ['guardian', 'I’m a parent or guardian signing up a child', 'আমি অভিভাবক, আমার সন্তানকে নিবন্ধন করতে চাই']];
+---
+<Page title="Pre-register | High School Hacks 2027" description="Pre-register for High School Hacks 2027. Students under 18 need a parent or guardian with them.">
+  <section class="sheet">
+    <div class="wrap">
+      <h1>Pre-register</h1>
+      <p class="big">Free, for grades 6–12. If you’re under 18, get a parent or guardian before you start.</p>
+      <noscript><p class="result">This page needs JavaScript. You can write to <a href={`mailto:${email}`}>{email}</a> instead.</p></noscript>
+      <form id="join-form" data-form={links.preRegister}>
+        <fieldset class="step">
+          <legend>Who is filling this in?</legend>
+          {ages.map(([v, en, bn]) => <label class="pick"><input type="radio" name="who" value={v} required /><span>{en}<span lang="bn">{bn}</span></span></label>)}
+        </fieldset>
+        <fieldset class="step" id="guardian-step" hidden disabled>
+          <legend>Parent or guardian: please tick these yourself</legend>
+          {Object.values(consent).map(([en, bn]) => <label class="pick"><input type="checkbox" name="consent" required /><span>{en}<span lang="bn">{bn}</span></span></label>)}
+        </fieldset>
+        <fieldset class="step" id="student-step" hidden disabled>
+          <legend>Student: this one is yours</legend>
+          <label class="pick"><input type="checkbox" name="assent" required /><span>I want to take part.<span lang="bn">আমি অংশ নিতে চাই।</span></span></label>
+        </fieldset>
+        <button class="btn btn-main" type="submit">Continue</button>
+        <div class="result" id="join-result" role="status"></div>
+      </form>
+      <p class="small">Your answers stay on this page. We don’t save or send them. Parents can <a href={`${base}consent/`}>read the full consent form</a> first.</p>
+    </div>
+  </section>
+  <template id="closed"><p><b>You’re ready, but the form isn’t open yet.</b> Nothing was saved, so come back when it opens. Until then, you can <a href={`${base}consent/`}>print the consent form</a>.</p></template>
+  <script>
+    const form = document.querySelector<HTMLFormElement>('#join-form')!;
+    const result = document.querySelector<HTMLElement>('#join-result')!;
+    const show = (id: string, on: boolean) => {
+      const step = document.querySelector<HTMLFieldSetElement>(id)!;
+      step.hidden = step.disabled = !on;
+    };
+    function update() {
+      const who = new FormData(form).get('who');
+      show('#guardian-step', who === 'minor' || who === 'guardian');
+      show('#student-step', who !== null);
+    }
+    form.addEventListener('change', (e) => {
+      // a new answer to "who" starts consent again, so one person's ticks never count for another
+      if ((e.target as HTMLInputElement).name === 'who') form.querySelectorAll<HTMLInputElement>('[type=checkbox]').forEach((c) => { c.checked = false; });
+      result.replaceChildren();
+      update();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault(); // the browser has already checked that every box shown is ticked
+      if (form.dataset.form) location.href = form.dataset.form;
+      else result.replaceChildren(document.querySelector<HTMLTemplateElement>('#closed')!.content.cloneNode(true));
+    });
+    update();
+  </script>
+</Page>
