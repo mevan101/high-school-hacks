@@ -179,3 +179,27 @@ test('on a phone held sideways the caption leaves room for the picture, and the 
   test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
   for (const beat of await page.locator('.beat').all()) expect((await beat.boundingBox())!.width).toBeLessThan(844 / 2);
 });
+
+test('switching reduced motion on and off keeps slides still and the animation button honest', async ({ page }) => {
+  const seconds = () => page.locator('details').first().evaluate((el) => getComputedStyle(el, '::details-content').transitionDuration);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await expect(page.locator('#calm')).toBeHidden();
+  expect(await seconds()).toBe('0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('#calm')).toBeVisible();
+  await expect(page.locator('#calm')).toHaveText('Turn on animation');
+});
+
+test('turning animation off early stops the later 3D scenes from loading', async ({ page }) => {
+  await page.goto('./');
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const loaded: string[] = [];
+  page.on('request', (r) => { if (/three\/(fair|ride|crew)\.ts/.test(r.url())) loaded.push(r.url()); });
+  await page.locator('.ride-tools [data-calm]').click();
+  for (const id of ['festival', 'sticker', 'crew']) {
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+  }
+  expect(loaded).toEqual([]);
+});
