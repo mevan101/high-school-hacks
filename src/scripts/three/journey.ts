@@ -124,9 +124,10 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
   const pegs = new THREE.InstancedMesh(pegGeometry(seg), new THREE.MeshStandardMaterial({ roughness: 0.4 }), COUNT);
   const heads = new THREE.InstancedMesh(crowdHead(seg), new THREE.MeshStandardMaterial({ roughness: 0.45, vertexColors: true }), COUNT);
   const hair = new THREE.InstancedMesh(crowdHair(seg), new THREE.MeshStandardMaterial({ roughness: 0.5 }), COUNT);
+  heads.instanceMatrix = hair.instanceMatrix = pegs.instanceMatrix; // one set of positions, written and uploaded once
   const crowdParts = [pegs, heads, hair];
-  pegs.castShadow = true;
-  heads.castShadow = seg > 7; // a head's shadow is a few pixels, not worth a phone's time
+  pegs.castShadow = hair.castShadow = true;
+  heads.castShadow = false; // the body and hair carry the shadow
   for (const m of crowdParts) m.frustumCulled = false;
   board.add(...crowdParts);
   const baseColor = home.map((_, k) => {
@@ -283,9 +284,10 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
       }
       o.scale.setScalar(Math.max(0.0001, s * size));
       o.updateMatrix();
-      for (const m of crowdParts) m.setMatrixAt(k, o.matrix);
+      pegs.setMatrixAt(k, o.matrix);
     }
-    for (const m of crowdParts) { if (crowd) m.instanceMatrix.needsUpdate = true; m.visible = pop > 0; }
+    if (crowd) pegs.instanceMatrix.needsUpdate = true;
+    for (const m of crowdParts) m.visible = pop > 0;
     if (turnAt !== turn) {
       turnAt = turn;
       for (let k = 0; k < COUNT; k++) pegs.setColorAt(k, seat.has(k) ? baseColor[k].clone().lerp(pinkPeg, turn) : baseColor[k]);
