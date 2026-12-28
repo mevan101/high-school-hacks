@@ -17,7 +17,7 @@ Open the address it prints, ending in `/high-school-hacks/`. `npm run build` typ
 
 ## Open the forms
 
-The pre-register, organizer and prospectus links are empty until the organizers have real forms. Paste each URL into `src/site.config.ts` and push to `main`. Until then the site says the form isn't open yet.
+The pre-register and organizer links are empty until the organizers have real forms. Paste each URL into `src/site.config.ts` and push to `main`. Until then the site says the form isn't open yet.
 
 These forms collect details from children, so keep the questions to what you need and don't use public GitHub issues for sign-ups.
 
@@ -25,11 +25,13 @@ These forms collect details from children, so keep the questions to what you nee
 
 | Change | File |
 | --- | --- |
-| Form links | `src/site.config.ts` |
+| Form links, sponsor email | `src/site.config.ts` |
 | Divisions, festival events, parent info, sponsor tiers, FAQ | `src/data/content.ts` |
 | Page structure and headings | `src/pages/index.astro` |
 | Colours, type, layout | `src/styles/site.css` |
-| Sticker drawings | `src/data/stickers.ts` |
+| Scroll effects and page behaviour | `src/scripts/site.ts`, `src/scripts/scroll.ts` |
+| 3D board, students, rickshaw ride | `src/scripts/three/journey.ts` |
+| 3D fair toys | `src/scripts/three/toys.ts`, placed by `fair.ts` |
 | District shapes and names | `src/data/districts.json` |
 
 ## Deploy
@@ -42,4 +44,8 @@ One-time setup: in the repository, open Settings, then Pages, and set **Source**
 
 District boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (BGD ADM2; Bangladesh Bureau of Statistics and OCHA ROAP), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/), simplified and recoloured. Keep the credit in the footer. Bangla district names come from [bangladesh-geojson](https://www.npmjs.com/package/bangladesh-geojson) (MIT), with three spellings corrected.
 
-Fonts: Bowlby One, Familjen Grotesk, Courier Prime and Anek Bangla, all under the SIL Open Font License.
+The 3D toys are modelled in code with [three.js](https://threejs.org) (MIT). `public/stills/` holds pictures of them for visitors who prefer reduced motion or have no WebGL; retake them if the 3D changes.
+
+Design skills in `.claude/skills/`: [Impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0), [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0) and [Taste](https://github.com/Leonxlnx/taste-skill) (MIT; its asset library and stop hook are left out).
+
+Fonts: Anek Latin and Anek Bangla, both under the SIL Open Font License.

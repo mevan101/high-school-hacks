@@ -8,17 +8,19 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^6.0.0",
-    "@fontsource-variable/familjen-grotesk": "^6.0.1",
-    "@fontsource/bowlby-one": "^6.0.0",
-    "@fontsource/courier-prime": "^6.0.0",
-    "astro": "^7.5.3"
+    "@fontsource-variable/anek-latin": "^6.0.1",
+    "astro": "^7.5.3",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
     "typescript": "^5.9.3"
   }
 }
