@@ -136,5 +136,96 @@ test('scrolling the journey swaps the words', async ({ page }) => {
     scrollTo(0, 0.42 * (el.offsetHeight - innerHeight));
   });
   await expect(page.getByRole('heading', { name: 'Every peg is a student' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await expect(page.locator('.hero')).toHaveCSS('--o', '0');
+  // links that have faded out can't take focus, but the words stay readable to a screen reader
+  await expect(page.locator('.hero .btn-main')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Start where you live' })).toHaveCount(1);
+});
+
+test('division tabs move with arrows, Home and End', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('tab', { name: /Juniors/ }).focus();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: /Seniors/ })).toBeFocused();
+  await expect(page.locator('#seniors')).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('tab', { name: /Juniors/ })).toBeFocused();
+});
+
+test('turning animation off keeps your place, without a reload', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const button = page.locator('#calm');
+  await button.click();
+  await expect(button).toHaveText('Turn on animation');
+  await expect(button).toBeInViewport();
+  await expect(button).toBeFocused();
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveClass(/motion/);
+});
+
+test('on a phone held sideways the caption leaves room for the picture, and the menu scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./');
+  const menu = page.locator('#menu-btn');
+  await menu.click();
+  const box = (await page.locator('#menu').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(390);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await page.waitForTimeout(1500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  for (const beat of await page.locator('.beat').all()) expect((await beat.boundingBox())!.width).toBeLessThan(844 / 2);
+});
+
+test('switching reduced motion on and off keeps slides still and the animation button honest', async ({ page }) => {
+  const seconds = () => page.locator('details').first().evaluate((el) => getComputedStyle(el, '::details-content').transitionDuration);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await expect(page.locator('#calm')).toBeHidden();
+  expect(await seconds()).toBe('0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('#calm')).toBeVisible();
+  await expect(page.locator('#calm')).toHaveText('Turn on animation');
+});
+
+test('turning animation off early stops the later 3D scenes from loading', async ({ page }) => {
+  await page.goto('./');
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const loaded: string[] = [];
+  page.on('request', (r) => { if (/three\/(fair|ride|crew)\.ts/.test(r.url())) loaded.push(r.url()); });
+  await page.locator('.ride-tools [data-calm]').click();
+  for (const id of ['festival', 'sticker', 'crew']) {
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+  }
+  expect(loaded).toEqual([]);
+});
+
+test('the big grade numbers keep one width while scrolling and stay clear of the text and the screen edge', async ({ page }) => {
+  test.slow();
+  for (const width of [390, 901, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.load('800 200px "Anek Latin Variable"', '6–8'));
+    for (const id of ['juniors', 'seniors']) {
+      await page.locator(`#tab-${id}`).click();
+      const widths = new Set<number>();
+      for (const offset of [-700, -350, 0]) {
+        const { wide, room } = await page.evaluate(async ([id, offset]) => {
+          const grade = document.querySelector<HTMLElement>(`#${id} .grade`)!, range = document.createRange();
+          scrollTo(0, grade.getBoundingClientRect().top + scrollY + Number(offset));
+          await new Promise((done) => setTimeout(done, 700));
+          range.selectNodeContents(grade);
+          const text = range.getBoundingClientRect(), beside = grade.nextElementSibling!.getBoundingClientRect();
+          return { wide: Math.round(text.width), room: (beside.left > text.left + 40 ? beside.left : innerWidth) - text.right };
+        }, [id, offset] as const);
+        widths.add(wide);
+        expect(room, `${id} at ${width}px`).toBeGreaterThan(16);
+      }
+      expect(widths.size, `${id} at ${width}px changes width`).toBe(1);
+    }
+  }
 });

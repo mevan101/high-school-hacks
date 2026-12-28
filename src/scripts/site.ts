@@ -1,4 +1,4 @@
-import { onTick, crossing, near, topOf, track, wake } from './scroll';
+import { onTick, crossing, near, topOf, track } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 
@@ -7,6 +7,8 @@ const menuBtn = $<HTMLButtonElement>('#menu-btn');
 const setMenu = (open: boolean) => menuBtn.setAttribute('aria-expanded', String(open));
 menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
 $('#menu').addEventListener('click', () => setMenu(false));
+$('.nav').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('.nav').contains(e.relatedTarget as Node)) setMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!$('.nav').contains(e.target as Node)) setMenu(false); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
@@ -23,14 +25,17 @@ function selectTab(tab: HTMLButtonElement) {
     t.tabIndex = on ? 0 : -1;
     $(`#${t.dataset.division}`).hidden = !on;
   }
-  $('#divisions').dataset.active = tab.dataset.division;
+  const section = $('#divisions');
+  if (section.dataset.active !== tab.dataset.division) section.dataset.switched = '';
+  section.dataset.active = tab.dataset.division;
 }
 tabs.forEach((tab, i) => {
   tab.addEventListener('click', () => selectTab(tab));
   tab.addEventListener('keydown', (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    const next = tabs[(i + step + tabs.length) % tabs.length];
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
     selectTab(next);
     next.focus();
   });
@@ -42,7 +47,7 @@ const districts: District[] = JSON.parse($('#district-data').textContent!);
 const shapes = $$<SVGPathElement>('#map-districts path');
 const select = $<HTMLSelectElement>('#district');
 const canvas = $<HTMLCanvasElement>('#sticker-canvas');
-const paper = '#ffffff';
+const paper = '#ffffff', yolk = getComputedStyle(document.documentElement).getPropertyValue('--yolk').trim();
 
 const radios = $$<HTMLInputElement>('[name=colour]');
 let ride: { paint(name: string, scheme: number): void; turn(): void } | undefined;
@@ -82,7 +87,7 @@ function drawSticker() {
   ctx.fillStyle = 'rgb(18 40 43 / 0.45)';
   ctx.fill(path);
   place(0, 0);
-  ctx.fillStyle = '#ffc629';
+  ctx.fillStyle = yolk;
   ctx.fill(path);
   ctx.resetTransform();
 
@@ -99,6 +104,7 @@ function drawSticker() {
 
 function choose(i: number) {
   select.value = String(i);
+  $('#map-ring').setAttribute('d', shapes[i].getAttribute('d')!); // drawn on top, so neighbours don't cover the outline
   shapes.forEach((s, n) => {
     s.classList.toggle('chosen', n === i);
     s.setAttribute('aria-pressed', String(n === i));
@@ -143,24 +149,14 @@ $('#download').addEventListener('click', () => {
   });
 });
 
-/* Animation on or off, remembered until the tab closes */
-const calm = $('#calm');
-if (!document.documentElement.classList.contains('motion')) calm.textContent = 'Turn on animation';
-calm.addEventListener('click', () => {
-  if (document.documentElement.classList.contains('motion')) sessionStorage.setItem('calm', '1');
-  else sessionStorage.removeItem('calm');
-  scrollTo(0, 0);
-  location.reload();
-});
-calm.hidden = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/* Scroll: words light up, names slide, big letters widen */
+/* Scroll: words light up, names slide */
 const root = document.documentElement;
 const journey = $('.journey'), stage = $('.stage'), festival = $('#festival');
 const beats = $$('[data-at]').map((el) => ({ el, at: el.dataset.at!.split(' ').map(Number) }));
 const words = $$('.promise-text span'), promise = $('.promise-text');
-const slides = $$('[data-slide]'), wide = $$('[data-widen]');
-const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
+const slides = $$('[data-slide]');
+// blue to yellow goes by way of cream; mixed directly they turn olive
+const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.345, 255, 241, 205], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
 
 const ride3d = track(journey);
 let shown = -1;
@@ -177,7 +173,8 @@ function motion() {
       const o = Math.max(0, Math.min(1, seen));
       el.style.setProperty('--o', String(o));
       el.style.setProperty('--y', String(first || p > b ? -(1 - o) : 1 - o));
-      el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
+      // faded captions stay in the accessibility tree, so a screen reader can read the whole story; only links are taken out
+      el.classList.toggle('gone', o < 0.01);
     }
     journey.style.setProperty('--open', String(Math.min(1, p / 0.11)));
     let i = 0;
@@ -191,8 +188,25 @@ function motion() {
     words.forEach((w, n) => w.style.setProperty('--lit', String(Math.max(0, Math.min(1, lit - n)))));
   }
   for (const el of slides) if (near(el)) el.style.transform = `translate3d(${-25 + Number(el.dataset.slide) * (crossing(el) - 0.5) * 34}%,0,0)`;
-  for (const el of wide) if (near(el)) el.style.setProperty('--wdth', String(75 + Math.min(1, crossing(el) * 1.9) * 50));
 }
+
+/* Animation on or off, remembered until the tab closes */
+const calm = $('#calm'), still = matchMedia('(prefers-reduced-motion: reduce)');
+calm.hidden = still.matches;
+still.addEventListener('change', () => { calm.hidden = still.matches; });
+if (!root.classList.contains('motion')) calm.textContent = 'Turn on animation';
+calm.addEventListener('click', () => {
+  if (root.classList.contains('motion')) return;
+  try { sessionStorage.removeItem('calm'); sessionStorage.setItem('back', '1'); } catch { /* nothing was stored */ }
+  location.reload();
+}, { capture: true });
+try {
+  if (sessionStorage.getItem('back')) {
+    sessionStorage.removeItem('back');
+    history.scrollRestoration = 'manual';
+    addEventListener('load', () => { calm.scrollIntoView({ block: 'center' }); calm.focus({ preventScroll: true }); history.scrollRestoration = 'auto'; });
+  }
+} catch { /* storage blocked */ }
 
 /* 3D scenes load only when motion is welcome, and each one only as it comes close */
 if (root.classList.contains('motion')) {
@@ -207,29 +221,45 @@ if (root.classList.contains('motion')) {
     tag.replaceChildren(districts[i].name, bn);
     tag.style.translate = `${x}px ${y}px`;
   };
+  const on = () => root.classList.contains('motion'), waiting = new Set<IntersectionObserver>();
+  const whenClose = (el: Element, rootMargin: string, load: () => void) => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      waiting.delete(io);
+      load();
+    }, { rootMargin });
+    waiting.add(io);
+    io.observe(el);
+  };
   const plain = () => {
     root.classList.remove('motion');
+    for (const io of waiting) io.disconnect();
+    waiting.clear();
     for (const { el } of beats) el.removeAttribute('style');
     for (const w of words) w.removeAttribute('style');
-    stage.removeAttribute('style');
-    wake();
+    for (const el of [stage, journey, $('.rail'), ...slides]) el.removeAttribute('style');
+    calm.textContent = 'Turn on animation';
   };
+  for (const b of $$('[data-calm]')) b.addEventListener('click', () => {
+    if (!root.classList.contains('motion')) return;
+    try { sessionStorage.setItem('calm', '1'); } catch { /* storage blocked: off for this visit only */ }
+    // the page gets much shorter, so hold on to the place: the button itself, or the start of the story
+    const at = b === calm ? b.getBoundingClientRect().top : null;
+    plain();
+    if (at === null) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
+    else scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' });
+  });
+  still.addEventListener('change', () => { if (still.matches) plain(); });
   document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
-    startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
+    if (on()) startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
   }).catch(plain);
-  new IntersectionObserver(([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    import('./three/fair').then(({ startFair }) => startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair'))).catch(plain);
-  }, { rootMargin: '150% 0px' }).observe(festival);
-  const soon = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    soon.disconnect();
-    import('./three/ride').then(({ startRide }) => {
-      ride = startRide($<HTMLCanvasElement>('#ride'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
-      $('.ride').classList.add('ready');
-    }).catch(() => {});
-  }, { rootMargin: '100% 0px' });
-  soon.observe($('#sticker'));
+  whenClose(festival, '150% 0px', () => import('./three/fair').then(({ startFair }) => { if (on()) startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair')); }).catch(plain));
+  whenClose($('#sticker'), '100% 0px', () => import('./three/ride').then(({ startRide }) => {
+    if (!on()) return;
+    ride = startRide($<HTMLCanvasElement>('#ride'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
+    $('.ride').classList.add('ready');
+  }).catch(() => {}));
+  whenClose($('#crew'), '100% 0px', () => import('./three/crew').then(({ startCrew }) => { if (on()) startCrew($<HTMLCanvasElement>('#crew-toys')); }).catch(() => {}));
   $('#turn').addEventListener('click', () => ride?.turn());
 }

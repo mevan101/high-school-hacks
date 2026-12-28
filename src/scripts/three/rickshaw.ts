@@ -1,6 +1,6 @@
 // A Dhaka cycle rickshaw, modelled from photographs of real ones: a full bicycle in front, a high bench with a sloping
 // tin footboard, bright mudguards, and a tall ribbed hood covered in appliqué, tinsel, marigolds and a painted back.
-import { THREE, C, steel, mesh, box, cyl, ball, ring, tube, group, peg, art, bake, flower, canvasTexture, hairPaint, clamp, type Vec } from './kit';
+import { THREE, C, steel, mesh, box, cyl, ball, ring, tube, group, peg, art, bake, flower, canvasTexture, hairPaint, SKIN, HAIR, clamp, type Vec } from './kit';
 
 export interface Scheme { hood: string; petal: string; trim: string }
 export const SCHEMES: Scheme[] = [
@@ -147,11 +147,11 @@ export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = tr
   }
 
   // rider
-  const rider = peg('#f4e3bd', 0.5, [0.1, 0.63, 0], 'short', '#1c1512');
+  const rider = peg('#1f5fbf', 0.5, [0.1, 0.63, 0], 'short', '#1c1512', skin);
   rider.rotation.z = -0.24;
   fixed.add(rider, ring(0.062, 0.024, C.red, [0.18, 0.925, 0], [Math.PI / 2, 0.24, 0]), box(0.022, 0.15, 0.05, C.red, [0.245, 0.86, 0.035], [0, 0, -0.2], 0.008));
   for (const z of [-1, 1]) fixed.add(tube([0.18, 0.88, z * 0.065], [0.385, 0.82, z * 0.18], 0.017, skin), ball(0.026, skin, [0.385, 0.82, z * 0.18]));
-  const riders = group(peg(C.white, 0.43, [-0.53, 0.62, 0.125], 'scarf', C.green), peg('#1f5fbf', 0.43, [-0.53, 0.62, -0.125], 'short'));
+  const riders = group(peg(C.white, 0.43, [-0.53, 0.62, 0.125], 'scarf', C.green, SKIN[1]), peg(C.orange, 0.43, [-0.53, 0.62, -0.125], 'short', HAIR[1]));
   fixed.add(riders);
 
   const root = group(bake(fixed));
@@ -163,7 +163,7 @@ export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = tr
   crank.position.set(...BB);
   root.add(...wheels, crank);
   const limb = (r: number, c: string) => { const m = mesh(new THREE.CylinderGeometry(r, r * 0.85, 1, 10), c); root.add(m); return m; };
-  const legs = [1, -1].map((s) => ({ s, thigh: limb(0.042, C.green), shin: limb(0.021, skin), foot: (() => { const f = box(0.085, 0.03, 0.045, C.orange); root.add(f); return f; })() }));
+  const legs = [1, -1].map((s) => ({ s, thigh: limb(0.042, C.white), shin: limb(0.021, skin), foot: (() => { const f = box(0.085, 0.03, 0.045, C.orange); root.add(f); return f; })() }));
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const join = (m: THREE.Mesh, ax: number, ay: number, bx: number, by: number, z: number) => {
     va.set(ax, ay, z); vb.set(bx, by, z).sub(va);

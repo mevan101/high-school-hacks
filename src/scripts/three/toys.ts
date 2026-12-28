@@ -1,5 +1,5 @@
 // One toy per festival event. Each stands on y = 0 and is roughly 2 units tall.
-import { THREE, C, steel, mesh, box, cyl, ball, ring, tube, group, peg, art, bake, flower } from './kit';
+import { THREE, C, steel, mesh, box, cyl, ball, ring, tube, group, person, hop, SKIN, HAIR, art, bake, flower } from './kit';
 
 /** play(t, k): t is seconds, k is 1 when the toy stands centre stage and 0 at the edges. */
 export interface Toy { root: THREE.Object3D; play(t: number, k: number): void }
@@ -29,31 +29,48 @@ function demoTable(): Toy {
     cyl(0.12, 0.1, 0.2, C.pink, [0.72, 1.02, 0.18]),
   );
   for (let i = 0; i < 7; i++) g.add(mesh(new THREE.CircleGeometry(0.155, 20, Math.PI, Math.PI), new THREE.MeshPhysicalMaterial({ color: i % 2 ? C.white : C.pink, side: THREE.DoubleSide, roughness: 0.5 }), [-0.95 + i * 0.317, 0.84, 0.512]));
-  const host = peg(C.teal, 1.75, [0.85, 0, -0.75], 'bob');
-  host.rotation.y = -HALF * 1.1;
-  const body = bake(group(host)), fan = peg(C.red, 1.2, [-1.25, 0, 0.75], 'bun');
-  fan.rotation.y = 0.5;
-  const pal = bake(group(fan));
-  return { root: group(bake(g), body, pal), play: (t, k) => { body.position.y = Math.abs(Math.sin(t * 4)) * 0.16 * k; pal.position.y = Math.abs(Math.sin(t * 4 + 1.2)) * 0.12 * k; } };
+  const host = person(C.teal, 'bob', HAIR[0], SKIN[1]), guest = person(C.red, 'bun', HAIR[1], SKIN[0]);
+  host.root.position.set(0.85, 0, -0.75);
+  guest.root.position.set(-1.25, 0, 0.75);
+  return {
+    root: group(bake(g), host.root, guest.root),
+    play: (t, k) => {
+      host.blink(t); guest.blink(t);
+      // the host looks from the visitor to the screen and back; the guest leans in, then jumps for joy
+      host.root.rotation.set(0, -HALF * 1.1 - Math.max(0, Math.sin(t * 1.1)) * 0.9 * k, 0);
+      host.root.scale.setScalar(1.75);
+      const j = hop(((t % 3.2) / 0.8) * (k > 0.05 ? 1 : 0));
+      guest.root.position.y = j.y * 1.2 * k;
+      guest.root.scale.set(1.2 / Math.sqrt(j.squash), 1.2 * j.squash, 1.2 / Math.sqrt(j.squash));
+      guest.root.rotation.set(0, 0.5, -0.09 * k * (0.5 + 0.5 * Math.sin(t * 1.1)));
+    },
+  };
 }
 
 function robot(): Toy {
   const g = group(
     box(1.05, 0.9, 0.8, C.teal, [0, 0.86, 0], undefined, 0.16), box(0.6, 0.38, 0.05, C.white, [0, 0.9, 0.4], undefined, 0.05),
-    box(1.2, 0.78, 0.86, C.yolk, [0, 1.78, 0], undefined, 0.2), box(0.94, 0.46, 0.06, C.ink, [0, 1.78, 0.42], undefined, 0.12),
-    cyl(0.16, 0.16, 0.16, steel, [0, 1.35, 0]), tube([0, 2.15, 0], [0, 2.44, 0], 0.025, steel), ball(0.09, C.pink, [0, 2.48, 0]),
+    cyl(0.16, 0.16, 0.16, steel, [0, 1.35, 0]),
     tube([-0.62, 1.12, 0], [-0.86, 0.78, 0.24], 0.07, steel), ring(0.13, 0.05, C.red, [-0.9, 0.68, 0.3], [0, -0.7, 0], Math.PI * 1.5),
     ...[-1, 1].flatMap((s) => [
-      cyl(0.13, 0.13, 0.1, C.red, [s * 0.64, 1.78, 0], [0, 0, HALF]), ball(0.15, C.red, [s * 0.6, 1.14, 0]),
+      ball(0.15, C.red, [s * 0.6, 1.14, 0]),
       cyl(0.27, 0.27, 0.24, C.ink, [s * 0.46, 0.27, 0], [0, 0, HALF]), cyl(0.12, 0.12, 0.26, C.yolk, [s * 0.46, 0.27, 0], [0, 0, HALF]),
-      mesh(new THREE.TorusGeometry(0.1, 0.03, 10, 24, Math.PI), new THREE.MeshBasicMaterial({ color: C.sky }), [s * 0.22, 1.74, 0.46]),
     ]),
   );
+  const head = bake(group(
+    box(1.2, 0.78, 0.86, C.yolk, [0, 0.38, 0], undefined, 0.2), box(0.94, 0.46, 0.06, C.ink, [0, 0.38, 0.42], undefined, 0.12),
+    tube([0, 0.75, 0], [0, 1.04, 0], 0.025, steel), ball(0.09, C.pink, [0, 1.08, 0]),
+    ...[-1, 1].map((s) => cyl(0.13, 0.13, 0.1, C.red, [s * 0.64, 0.38, 0], [0, 0, HALF])),
+  ));
+  head.position.y = 1.4;
+  const glow = new THREE.MeshBasicMaterial({ color: C.sky }), eyes = group(...[-1, 1].map((s) => mesh(new THREE.TorusGeometry(0.1, 0.03, 10, 24, Math.PI), glow, [s * 0.22, 0, 0])));
+  eyes.position.set(0, 0.34, 0.46);
+  head.add(eyes);
   [C.pink, C.yolk, C.green].forEach((c, i) => g.add(cyl(0.055, 0.055, 0.05, c, [-0.17 + i * 0.17, 0.9, 0.44], [HALF, 0, 0])));
   const arm = new THREE.Group();
   arm.position.set(0.6, 1.14, 0);
   arm.add(bake(group(tube([0, 0, 0], [0.34, 0.36, 0.1], 0.07, steel), ring(0.13, 0.05, C.red, [0.4, 0.45, 0.12], [0, 0.3, 2.2], Math.PI * 1.5))));
-  return { root: group(bake(g), arm), play: (t, k) => { arm.rotation.z = -1.35 + k * (1.35 + Math.sin(t * 7) * 0.32); } };
+  return { root: group(bake(g), head, arm), play: (t, k) => { head.rotation.set(0, Math.sin(t * 0.9) * 0.28 * k, Math.sin(t * 1.8) * 0.07 * k); eyes.scale.y = t % 3.7 < 0.13 ? 0.12 : 1; arm.rotation.z = -1.35 + k * (1.35 + Math.sin(t * 7) * 0.32); } };
 }
 
 function stopwatch(): Toy {

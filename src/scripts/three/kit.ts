@@ -8,6 +8,8 @@ export const C = {
   ink: '#12282b', white: '#fffaf0', yolk: '#ffbe1a', pink: '#f02d7d', red: '#e2331c', orange: '#ff7a1f',
   green: '#0c8a5b', teal: '#0c7f8c', sky: '#8fd6ef', wood: '#e0a968',
 };
+export const SKIN = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
+export const HAIR = [C.ink, '#1c1512', '#3a2318'];
 export type Vec = [number, number, number];
 
 export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -146,9 +148,23 @@ export function flower(c: CanvasRenderingContext2D, x: number, y: number, r: num
 export function pegGeometry(seg: number) {
   const pts = seg > 12
     ? [[0, 0], [0.21, 0], [0.235, 0.03], [0.225, 0.1], [0.17, 0.42], [0.125, 0.56], [0.1, 0.61], [0.13, 0.645], [0.182, 0.73], [0.196, 0.815], [0.17, 0.905], [0.1, 0.975], [0, 1]]
-    : [[0.23, 0], [0.225, 0.1], [0.1, 0.61], [0.182, 0.72], [0.19, 0.84], [0.115, 0.965], [0, 1]]; // the crowd: a thousand of them, never seen from below
+    : [[0.23, 0], [0.225, 0.1], [0.1, 0.61], [0, 0.68]]; // the crowd: a thousand of them, never seen from below. Heads are separate, see crowdHead()
   return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 }
+/** Head with eyes for the crowd, looking along +x. White where the instance colour, a skin tone, shows through. */
+export function crowdHead(seg: number) {
+  const tint = (g: THREE.BufferGeometry, color: string) => {
+    const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new THREE.Color(color);
+    flat.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+    return flat;
+  };
+  return mergeGeometries([
+    tint(new THREE.SphereGeometry(0.2, seg, seg - 2).translate(0, 0.8, 0), '#fff'),
+    ...[-0.08, 0.08].map((z) => tint(new THREE.OctahedronGeometry(0.034).translate(0.185, 0.83, z), C.ink)),
+  ])!;
+}
+export const crowdHair = (seg: number) => new THREE.SphereGeometry(0.228, seg, 4, 0, Math.PI * 2, 0, 1.3).rotateZ(0.6).translate(0, 0.803, 0);
+
 const hairs = new Map<string, THREE.Material>();
 function hairPaint(color: string) {
   let m = hairs.get(color);
@@ -157,9 +173,11 @@ function hairPaint(color: string) {
 }
 export type Hair = 'short' | 'bun' | 'bob' | 'scarf' | 'cap';
 /** A peg person with a face, looking along +x. */
-export function peg(color: string, size = 1, at: Vec = [0, 0, 0], hair: Hair = 'short', hairColor = C.ink) {
-  const g = group(mesh(pegGeometry(36), color), ball(0.212, C.wood, [0, 0.8, 0]));
-  for (const z of [-0.075, 0.075]) g.add(ball(0.021, C.ink, [0.198, 0.825, z]));
+export function peg(color: string, size = 1, at: Vec = [0, 0, 0], hair: Hair = 'short', hairColor = C.ink, skin = C.wood) {
+  const eyes = group(...[-0.075, 0.075].map((z) => ball(0.024, C.ink, [0.196, 0, z])));
+  eyes.name = 'eyes';
+  eyes.position.y = 0.825;
+  const g = group(mesh(pegGeometry(36), color), ball(0.212, skin, [0, 0.8, 0]), eyes);
   const smile = mesh(new THREE.TorusGeometry(0.052, 0.009, 8, 20, Math.PI * 0.8), C.ink, [0.205, 0.79, 0], [0, Math.PI / 2, 0]);
   smile.rotateZ(Math.PI * 1.1);
   g.add(smile);
@@ -173,6 +191,26 @@ export function peg(color: string, size = 1, at: Vec = [0, 0, 0], hair: Hair = '
   g.scale.setScalar(size);
   g.position.set(...at);
   return g;
+}
+
+/** A peg person who blinks. Extras are baked into the body. */
+export function person(color: string, hair: Hair, hairColor: string, skin: string, ...extras: THREE.Object3D[]) {
+  const g = peg(color, 1, [0, 0, 0], hair, hairColor, skin), eyes = g.getObjectByName('eyes')!;
+  g.remove(eyes);
+  if (extras.length) g.add(...extras);
+  const root = group(bake(g), eyes), offset = Math.random() * 5;
+  return {
+    root,
+    blink(t: number) { eyes.scale.y = (t + offset) % (3.4 + offset * 0.3) < 0.13 ? 0.12 : 1; },
+  };
+}
+/** One jump over u = 0 to 1, with a crouch before and a squash on landing. y is in body heights. */
+export function hop(u: number) {
+  if (u <= 0 || u >= 1) return { y: 0, squash: 1 };
+  if (u < 0.2) return { y: 0, squash: 1 - Math.sin((u / 0.2) * Math.PI) * 0.12 };
+  if (u > 0.75) return { y: 0, squash: 1 - Math.sin(((u - 0.75) / 0.25) * Math.PI) * 0.09 };
+  const k = (u - 0.2) / 0.55;
+  return { y: 4 * k * (1 - k) * 0.3, squash: 1 + Math.sin(k * Math.PI) * 0.05 };
 }
 
 /** Striped fair tent with a round deck. Deck top at y = 0. */
