@@ -192,6 +192,7 @@ function motion() {
 /* Animation on or off, remembered until the tab closes */
 const calm = $('#calm'), still = matchMedia('(prefers-reduced-motion: reduce)');
 calm.hidden = still.matches;
+still.addEventListener('change', () => { calm.hidden = still.matches; });
 if (!root.classList.contains('motion')) calm.textContent = 'Turn on animation';
 calm.addEventListener('click', () => {
   if (root.classList.contains('motion')) return;
@@ -248,7 +249,7 @@ if (root.classList.contains('motion')) {
     if (at === null) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
     else scrollBy({ top: b.getBoundingClientRect().top - at, behavior: 'instant' });
   });
-  still.addEventListener('change', () => { if (still.matches) { plain(); calm.hidden = true; } });
+  still.addEventListener('change', () => { if (still.matches) plain(); });
   document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
     if (on()) startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
   }).catch(plain);
