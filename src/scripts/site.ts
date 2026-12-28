@@ -111,13 +111,31 @@ function drawSticker() {
 
 function choose(i: number) {
   select.value = String(i);
-  shapes.forEach((s, n) => s.classList.toggle('chosen', n === i));
+  shapes.forEach((s, n) => {
+    s.classList.toggle('chosen', n === i);
+    s.setAttribute('aria-pressed', String(n === i));
+    s.tabIndex = n === i ? 0 : -1;
+  });
   showTag(i);
   drawSticker();
 }
 shapes.forEach((s, i) => {
   s.addEventListener('pointerenter', () => showTag(i));
+  s.addEventListener('focus', () => showTag(i));
   s.addEventListener('click', () => choose(i));
+  s.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      const next = shapes[(i + step + shapes.length) % shapes.length];
+      next.focus();
+      choose(Number(next.dataset.i));
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    choose(i);
+  });
 });
 select.addEventListener('change', () => choose(Number(select.value)));
 $$('[name=colour]').forEach((r) => r.addEventListener('change', drawSticker));
