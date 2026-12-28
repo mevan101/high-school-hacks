@@ -1,3 +1,6 @@
+/** Public address for sponsors and partners. */
+export const email = 'info@mlbangladesh.org';
+
 /**
  * Links that go live when the organizers are ready.
  *
@@ -8,6 +11,6 @@
 export const links = {
   preRegister: '',
   organizer: '',
-  prospectus: '',
+  prospectus: `mailto:${email}?subject=${encodeURIComponent('Sponsoring High School Hacks 2027')}`,
   codeOfConduct: '',
 };

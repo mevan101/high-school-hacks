@@ -2,7 +2,8 @@
 // A call to action that is honest about whether its form exists yet.
 interface Props { href: string; label: string; pending: string }
 const { href, label, pending } = Astro.props;
+const web = href.startsWith('http');
 ---
 {href
-  ? <a class="btn" href={href} target="_blank" rel="noopener">{label}</a>
+  ? <a class="btn" href={href} target={web ? '_blank' : undefined} rel={web ? 'noopener' : undefined}>{label}</a>
   : <p class="pending"><strong>{label}</strong><span>{pending}</span></p>}

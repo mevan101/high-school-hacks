@@ -1,3 +1,4 @@
+import { onTick, crossing, near, progress } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 
@@ -36,22 +37,12 @@ tabs.forEach((tab, i) => {
 });
 
 /* Map and district sticker */
-interface District { name: string; bn: string; box: [number, number, number, number] }
+interface District { name: string; bn: string; box: [number, number, number, number]; color: number }
 const districts: District[] = JSON.parse($('#district-data').textContent!);
 const shapes = $$<SVGPathElement>('#map-districts path');
-const tag = $('#map-tag');
 const select = $<HTMLSelectElement>('#district');
 const canvas = $<HTMLCanvasElement>('#sticker-canvas');
-const ink = '#17120f', paper = '#fffdf6';
-
-function showTag(i: number) {
-  const name = document.createElement('b');
-  name.textContent = districts[i].name;
-  const bn = document.createElement('span');
-  bn.lang = 'bn';
-  bn.textContent = districts[i].bn;
-  tag.replaceChildren(name, bn);
-}
+const ink = '#12282b', paper = '#ffffff';
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, px: number, max: number) {
   ctx.font = font(px);
@@ -63,24 +54,20 @@ function drawSticker() {
   const i = Number(select.value);
   const d = districts[i];
   const colour = $<HTMLInputElement>('[name=colour]:checked').value;
-  const light = colour === '#ffc21a';
+  const light = colour === '#ffc629';
   const ctx = canvas.getContext('2d')!;
   ctx.reset();
-  ctx.lineJoin = 'round';
   ctx.textAlign = 'center';
 
-  // die-cut paper edge, then the enamel panel
+  // white die-cut edge, then the painted panel
   ctx.fillStyle = paper;
   ctx.beginPath();
-  ctx.roundRect(10, 10, 1060, 1060, 70);
+  ctx.roundRect(10, 10, 1060, 1060, 120);
   ctx.fill();
   ctx.fillStyle = colour;
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.roundRect(46, 46, 988, 988, 44);
+  ctx.roundRect(50, 50, 980, 980, 84);
   ctx.fill();
-  ctx.stroke();
 
   // district shape, scaled to fit
   const [x0, y0, x1, y1] = d.box;
@@ -89,22 +76,20 @@ function drawSticker() {
   const place = (dx: number, dy: number) => {
     ctx.setTransform(k, 0, 0, k, 540 - (k * (x0 + x1)) / 2 + dx, 440 - (k * (y0 + y1)) / 2 + dy);
   };
-  place(16, 18);
-  ctx.fillStyle = ink;
+  place(0, 20);
+  ctx.fillStyle = 'rgb(18 40 43 / 0.45)';
   ctx.fill(path);
   place(0, 0);
-  ctx.fillStyle = light ? '#e3246b' : '#ffc21a';
+  ctx.fillStyle = light ? '#d3186a' : '#ffc629';
   ctx.fill(path);
-  ctx.lineWidth = 9 / k;
-  ctx.stroke(path);
   ctx.resetTransform();
 
   ctx.fillStyle = light ? ink : paper;
   fitText(ctx, d.bn, (px) => `800 ${px}px "Anek Bangla Variable"`, 84, 860);
   ctx.fillText(d.bn, 540, 132 + 20);
-  fitText(ctx, d.name, (px) => `${px}px "Bowlby One"`, 128, 900);
+  fitText(ctx, d.name, (px) => `800 ${px}px "Anek Latin Variable"`, 160, 900);
   ctx.fillText(d.name, 540, 872);
-  ctx.font = '700 40px "Courier Prime"';
+  ctx.font = '600 42px "Anek Latin Variable"';
   ctx.fillText('High School Hacks 2027', 540, 960);
   canvas.setAttribute('aria-label', `Sticker preview for ${d.name}`);
 }
@@ -116,12 +101,9 @@ function choose(i: number) {
     s.setAttribute('aria-pressed', String(n === i));
     s.tabIndex = n === i ? 0 : -1;
   });
-  showTag(i);
   drawSticker();
 }
 shapes.forEach((s, i) => {
-  s.addEventListener('pointerenter', () => showTag(i));
-  s.addEventListener('focus', () => showTag(i));
   s.addEventListener('click', () => choose(i));
   s.addEventListener('keydown', (e) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -141,9 +123,8 @@ select.addEventListener('change', () => choose(Number(select.value)));
 $$('[name=colour]').forEach((r) => r.addEventListener('change', drawSticker));
 
 Promise.all([
-  document.fonts.load('128px "Bowlby One"', 'Dhaka'),
+  document.fonts.load('800 160px "Anek Latin Variable"', 'Dhaka'),
   document.fonts.load('800 84px "Anek Bangla Variable"', 'ঢাকা'),
-  document.fonts.load('700 40px "Courier Prime"', 'High'),
 ]).then(drawSticker, drawSticker);
 
 $('#download').addEventListener('click', () => {
@@ -159,37 +140,67 @@ $('#download').addEventListener('click', () => {
   });
 });
 
-/* Loose stickers: drag, or focus and use arrow keys. They can't leave the section. */
-const festival = $('#festival');
-$$<HTMLButtonElement>('.loose').forEach((el) => {
-  let x = 0, y = 0;
-  const move = (nx: number, ny: number) => {
-    const area = festival.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    x += clamp(nx - x, area.left - r.left, area.right - r.right);
-    y += clamp(ny - y, area.top - r.top, area.bottom - r.bottom);
-    el.style.translate = `${x}px ${y}px`;
+/* Scroll: words light up, names slide, big letters widen */
+const root = document.documentElement;
+const journey = $('.journey'), stage = $('.stage'), festival = $('#festival');
+const beats = $$('[data-at]').map((el) => ({ el, at: el.dataset.at!.split(' ').map(Number) }));
+const words = $$('.promise-text span'), promise = $('.promise-text');
+const slides = $$('[data-slide]'), wide = $$('[data-widen]');
+const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
+
+function motion() {
+  if (near(journey)) {
+    const p = progress(journey);
+    for (const { el, at: [a, b] } of beats) {
+      const first = a === 0, fade = 0.02;
+      const seen = Math.min(first ? 1 : (p - a + fade) / fade, (b + fade - p) / fade);
+      const o = Math.max(0, Math.min(1, seen));
+      el.style.setProperty('--o', String(o));
+      el.style.setProperty('--y', String(first || p > b ? -(1 - o) : 1 - o));
+      el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
+    }
+    journey.style.setProperty('--open', String(Math.min(1, p / 0.11)));
+    let i = 0;
+    while (i < grounds.length - 2 && p > grounds[i + 1][0]) i++;
+    const [a, b] = [grounds[i], grounds[i + 1]], k = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0])));
+    const ground = `rgb(${[1, 2, 3].map((n) => Math.round(a[n] + (b[n] - a[n]) * k)).join(' ')})`;
+    stage.style.backgroundColor = ground;
+    stage.style.setProperty('--ground', ground);
+  }
+  if (near(promise)) {
+    const r = promise.getBoundingClientRect();
+    const lit = ((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35)) * words.length;
+    words.forEach((w, n) => w.style.setProperty('--lit', String(Math.max(0, Math.min(1, lit - n)))));
+  }
+  for (const el of slides) if (near(el)) el.style.transform = `translate3d(${-25 + Number(el.dataset.slide) * (crossing(el) - 0.5) * 34}%,0,0)`;
+  for (const el of wide) if (near(el)) el.style.setProperty('--wdth', String(75 + Math.min(1, crossing(el) * 1.9) * 50));
+}
+
+/* 3D scenes load only when motion is welcome, and each one only as it comes close */
+if (root.classList.contains('motion')) {
+  onTick(motion);
+  const tag = $('#map-tag');
+  const label = (i: number | null, x = 0, y = 0) => {
+    tag.hidden = i === null;
+    if (i === null) return;
+    const bn = document.createElement('span');
+    bn.lang = 'bn';
+    bn.textContent = districts[i].bn;
+    tag.replaceChildren(districts[i].name, bn);
+    tag.style.translate = `${x}px ${y}px`;
   };
-  el.addEventListener('pointerdown', (e) => {
-    const sx = e.clientX - x, sy = e.clientY - y;
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('held');
-    const drag = (m: PointerEvent) => move(m.clientX - sx, m.clientY - sy);
-    const drop = () => {
-      el.classList.remove('held');
-      el.removeEventListener('pointermove', drag);
-      el.removeEventListener('pointerup', drop);
-      el.removeEventListener('pointercancel', drop);
-    };
-    el.addEventListener('pointermove', drag);
-    el.addEventListener('pointerup', drop);
-    el.addEventListener('pointercancel', drop);
-  });
-  el.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    move(x + step[0], y + step[1]);
-  });
-});
+  const plain = () => {
+    root.classList.remove('motion');
+    for (const { el } of beats) el.removeAttribute('style');
+    for (const w of words) w.removeAttribute('style');
+    stage.removeAttribute('style');
+  };
+  document.fonts.load('800 118px "Anek Bangla Variable"', 'ঢাকা').catch(() => {}).then(() => import('./three/journey')).then(({ startJourney }) => {
+    startJourney(journey, $<HTMLCanvasElement>('#journey'), shapes.map((s, i) => ({ ...districts[i], d: s.getAttribute('d')! })), label);
+  }).catch(plain);
+  new IntersectionObserver(([e], io) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    import('./three/fair').then(({ startFair }) => startFair(festival, $('.rail'), $<HTMLCanvasElement>('#fair'))).catch(plain);
+  }, { rootMargin: '150% 0px' }).observe(festival);
+}

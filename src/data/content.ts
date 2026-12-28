@@ -26,12 +26,12 @@ export const divisions = [
 ];
 
 export const events = [
-  ['Expo demos', 'Judging works like a science fair. You stand at your table, people walk up, you show them the thing. No three-hour pitch marathon.'],
-  ['Hardware & AI petting zoo', 'A table of gadgets and models you are allowed to poke.'],
-  ['UI & meme speedruns', 'One prompt, one short timer, everyone watching your screen.'],
+  ['Expo demos', 'Judging works like a science fair. You stand at your table, people walk up, you show them the thing.'],
+  ['Hardware and AI petting zoo', 'A table of gadgets and models you are allowed to poke.'],
+  ['UI and meme speedruns', 'One prompt, one short timer, everyone watching your screen.'],
   ['Live mini-games', 'For when your code is compiling, or when it has stopped compiling.'],
   ['Sticker trading', 'Bring some, swap some, cover your laptop.'],
-  ['Instant photo booth', 'Go in with your team, come out with a strip of photos.'],
+  ['Instant photo booth', 'Go in with your team, come out with a photo.'],
   ['Workshops', 'Short beginner sessions you can use in your project the same day.'],
 ];
 
@@ -65,8 +65,8 @@ export const faq = [
     ['Can several students from my school take part?', 'Yes. Any student in grades 6 to 12 can register for the online qualifier.'],
     ['Can I come to the finals with them?', 'Yes. School chaperones are welcome in Dhaka.'],
   ]],
-  ['Teen organizers', [
-    ['Who runs this?', 'Students in grades 11 and 12 from across Bangladesh, advised by the team behind Machine Learning Bangladesh.'],
-    ['Can I help organize?', 'Yes, if you are in grade 11 or 12. You can be from any district.'],
+  ['Student crew', [
+    ['Who runs this?', 'It is organized by Machine Learning Bangladesh and led by young people from high schools and colleges.'],
+    ['Can I help organize?', 'Yes. We are looking for high school and college students, from any district. Applications open on this page.'],
   ]],
 ] as [string, [string, string][]][];

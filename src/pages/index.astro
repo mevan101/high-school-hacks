@@ -1,22 +1,20 @@
 ---
-import '@fontsource/bowlby-one/latin.css';
-import '@fontsource-variable/familjen-grotesk/index.css';
-import '@fontsource/courier-prime/latin-700.css';
+import '@fontsource-variable/anek-latin/wdth.css';
 import '@fontsource-variable/anek-bangla/wght.css';
 import '../styles/site.css';
 import districts from '../data/districts.json';
 import { divisions, events, safeguarding, tiers, faq } from '../data/content';
-import { links } from '../site.config';
-import Sticker from '../components/Sticker.astro';
+import { links, email } from '../site.config';
 import FormLink from '../components/FormLink.astro';
-import { stickers, type StickerName } from '../data/stickers';
 
 const base = import.meta.env.BASE_URL;
 const title = 'High School Hacks 2027';
 const description = 'A free hackathon festival for grades 6–12 from all 64 districts of Bangladesh. Online qualifier, then a two-day final in Dhaka. Summer 2027.';
 const url = new URL(base, Astro.site);
-const nav = [['Divisions', '#divisions'], ['How it works', '#how'], ['Festival', '#festival'], ['Parents & schools', '#parents'], ['Sponsors', '#sponsors'], ['FAQ', '#faq']];
-const sheet = Object.keys(stickers) as StickerName[];
+const nav = [['Divisions', '#divisions'], ['The fair', '#festival'], ['Crew', '#crew'], ['Parents and schools', '#parents'], ['Sponsors', '#sponsors'], ['Questions', '#faq']];
+const mail = `mailto:${email}?subject=${encodeURIComponent('Sponsoring High School Hacks 2027')}`;
+const promise = 'Nobody pays to take part. Nobody has to live in Dhaka. Nobody needs to have coded before.'.split(' ');
+const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
 ---
 <!doctype html>
 <html lang="en">
@@ -27,13 +25,17 @@ const sheet = Object.keys(stickers) as StickerName[];
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
-    <meta name="theme-color" content="#ffc21a" />
+    <meta name="theme-color" content="#a5def2" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
     <meta property="og:image" content={new URL('og.png', url)} />
     <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      // Pinned 3D scenes need motion to be welcome and WebGL to exist. Without them the page is a plain read with stills.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && window.WebGL2RenderingContext) document.documentElement.classList.add('motion');
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -46,32 +48,55 @@ const sheet = Object.keys(stickers) as StickerName[];
     </header>
 
     <main id="main">
-      <section class="hero" id="top">
-        <div class="hero-copy">
-          <p class="bn hero-bn" lang="bn">৬৪ জেলা, এক উৎসব</p>
-          <h1>High School Hacks <span>2027</span></h1>
-          <p class="lede">A free hackathon festival for grades <span class="nb">6–12</span>, open to every district in Bangladesh. Build something online, then the top 200 students meet in Dhaka for two days of making, games and demos.</p>
-          <p class="when">Summer 2027, dates to be announced</p>
-          <div class="ctas">
-            <a class="btn btn-main" href="#preregister">Pre-register interest</a>
-            <a class="btn" href="#organize">Join as a teen organizer <small>Grades 11–12</small></a>
-            <a class="btn" href="#sponsors">Sponsor us</a>
+      <section class="journey" id="top" aria-label="How it works">
+        <div class="stage">
+          <canvas id="journey" aria-hidden="true"></canvas>
+          <p id="map-tag" class="map-tag" aria-hidden="true" hidden></p>
+          <div class="hero" data-at="0 0.075">
+            <img class="still" src={`${base}stills/board.webp`} width="1000" height="800" alt="Bangladesh as a painted wooden puzzle, with one piece for each of the 64 districts" />
+            <div class="hero-copy">
+              <h1><span>High</span> <span>School</span> <span>Hacks</span></h1>
+              <p class="lede">A free hackathon festival for grades <span class="nb">6–12</span>, from all 64 districts of Bangladesh. Summer 2027, dates to be announced.</p>
+              <div class="ctas">
+                <a class="btn btn-main" href="#preregister">Pre-register interest</a>
+                <a class="btn" href="#crew">Join the student crew</a>
+                <a class="btn" href="#sponsors">Sponsor us</a>
+              </div>
+            </div>
+          </div>
+          <div class="beat right" id="how" data-at="0.14 0.27">
+            <p class="bn" lang="bn">৬৪ জেলা, এক উৎসব</p>
+            <h2>Start where you live</h2>
+            <p>The qualifier is online. Register from any of the 64 districts, build a project and submit it. You don’t need to travel.</p>
+          </div>
+          <div class="beat left" data-at="0.35 0.49">
+            <img class="still" src={`${base}stills/students.webp`} width="1000" height="800" loading="lazy" alt="Small wooden pegs standing on every district, one for each student" />
+            <h2>Every peg is a student</h2>
+            <p>There are 1,000 on this map. We are aiming for at least that many registrations, and 500 or more finished projects.</p>
+          </div>
+          <div class="beat right" data-at="0.56 0.71">
+            <img class="still" src={`${base}stills/ride.webp`} width="1000" height="800" loading="lazy" alt="A toy cycle rickshaw riding across the districts toward Dhaka" />
+            <h2>200 go to Dhaka</h2>
+            <p>The pink pegs are the finalists: the top 200 students, invited to the grand finals in person.</p>
+          </div>
+          <div class="beat left" data-at="0.82 1.1">
+            <img class="still" src={`${base}stills/dhaka.webp`} width="1000" height="800" loading="lazy" alt="A striped fair tent on Dhaka with 200 pink pegs under it" />
+            <h2>Then it becomes a fair</h2>
+            <p>Two days of making, games and demos in Dhaka. Daytime only, so grade 6 can come too.</p>
           </div>
         </div>
-        <div class="hero-map">
-          <svg id="map" viewBox="0 0 720 1000" role="group" aria-label="Choose a district on the map">
-            <g class="map-shadow">{districts.map((d) => <path d={d.d} />)}</g>
-            <g id="map-districts">{districts.map((d, i) => <path class={`c${d.color}${d.name === 'Dhaka' ? ' chosen' : ''}`} d={d.d} data-i={i} role="button" aria-label={d.name} aria-pressed={d.name === 'Dhaka' ? 'true' : 'false'} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}</g>
-          </svg>
-          <p id="map-tag" class="map-tag" aria-hidden="true"><b>Find your district</b></p>
-          <Sticker name="rickshaw" class="s-rickshaw" />
-          <Sticker name="gamepad" class="s-gamepad" />
+      </section>
+
+      <section class="promise" aria-label="Who can join">
+        <p class="promise-text wrap">{promise.map((w) => <><span>{w}</span>{' '}</>)}</p>
+        <div class="names" lang="bn" aria-hidden="true">
+          {rows.map((row, r) => <p data-slide={r % 2 ? 1 : -1}>{[...row, ...row].map((d) => <span class={`t${d.color}`}>{d.bn}</span>)}</p>)}
         </div>
       </section>
 
       <section class="divisions" id="divisions" data-active="juniors">
         <div class="wrap">
-          <h2>Two divisions. Pick yours.</h2>
+          <h2>Pick your division</h2>
           <div class="tabs" role="tablist" aria-label="Division">
             {divisions.map((d, i) => (
               <button role="tab" type="button" id={`tab-${d.id}`} aria-controls={d.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-division={d.id}>
@@ -81,7 +106,7 @@ const sheet = Object.keys(stickers) as StickerName[];
           </div>
           {divisions.map((d, i) => (
             <div class="division" role="tabpanel" id={d.id} aria-labelledby={`tab-${d.id}`} tabindex="0" hidden={i !== 0}>
-              <p class="grade" aria-hidden="true">{d.grades}</p>
+              <p class="grade" aria-hidden="true" data-widen>{d.grades}</p>
               <div>
                 <p class="division-lead">{d.lead}</p>
                 <dl>{d.builds.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
@@ -92,47 +117,41 @@ const sheet = Object.keys(stickers) as StickerName[];
         </div>
       </section>
 
-      <section class="how" id="how">
-        <div class="wrap">
-          <h2>Start at home. Finish in Dhaka.</h2>
-          <figure class="dots">
-            <svg viewBox="0 0 1040 400" role="img" aria-label="One thousand dots, one for each student we hope will register. Two hundred of them are pink and set apart: the Dhaka finalists.">
-              <defs>
-                <pattern id="dot-ink" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="6.5" fill="#17120f" /></pattern>
-                <pattern id="dot-pink" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="8.5" fill="#e3246b" /></pattern>
-              </defs>
-              <rect width="800" height="400" fill="url(#dot-ink)" />
-              <rect x="840" width="200" height="400" fill="url(#dot-pink)" />
-            </svg>
-            <figcaption>Each dot is a student. We are aiming for 1,000 or more registrations and 500 or more finished projects. The 200 in pink go to Dhaka.</figcaption>
-          </figure>
-          <ol class="stages">
-            <li>
-              <h3>Stage 1: Online qualifier</h3>
-              <p>Register from any of the 64 districts, build a project and submit it online. You don't need to travel.</p>
-            </li>
-            <li>
-              <h3>Stage 2: Dhaka grand finals</h3>
-              <p>The top 200 students are invited to a two-day, daytime hackathon festival, in person.</p>
-            </li>
-          </ol>
+      <section class="festival" id="festival">
+        <div class="fair-stage">
+          <canvas id="fair" aria-hidden="true"></canvas>
+          <div class="rail">
+            <h2>What happens between the coding</h2>
+            <ul>
+              {events.map(([name, text]) => (
+                <li>
+                  <div class="slot" data-toy></div>
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
       <section class="maker" id="sticker">
         <div class="wrap maker-grid">
+          <svg id="map" viewBox="0 0 720 1000" role="group" aria-label="Choose a district on the map">
+            <g id="map-districts">{districts.map((d, i) => <path class={`c${d.color}${d.name === 'Dhaka' ? ' chosen' : ''}`} d={d.d} data-i={i} role="button" aria-label={d.name} aria-pressed={d.name === 'Dhaka' ? 'true' : 'false'} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}</g>
+          </svg>
           <canvas id="sticker-canvas" width="1080" height="1080" role="img" aria-label="Preview of your district sticker"></canvas>
-          <div>
+          <div class="maker-form">
             <p class="bn" lang="bn">তোমার জেলা কোনটা?</p>
             <h2>Make your district’s sticker</h2>
-            <p>Choose where you’re from, pick a colour and download it. Put it in your group chat so your district shows up first. Nothing you choose here leaves your browser.</p>
+            <p>Tap your district, pick a colour, download it and send it to your group chat. Nothing you choose here leaves your browser.</p>
             <div class="field">
               <label for="district">District</label>
               <select id="district">{districts.map((d, i) => <option value={i} selected={d.name === 'Dhaka'}>{d.name}</option>)}</select>
             </div>
             <fieldset>
               <legend>Colour</legend>
-              {[['Pink', '#e3246b'], ['Teal', '#0b6b74'], ['Red', '#d42c14'], ['Yellow', '#ffc21a']].map(([n, c], i) => (
+              {[['Pink', '#d3186a'], ['Teal', '#0b6b74'], ['Red', '#cf2b14'], ['Yellow', '#ffc629']].map(([n, c], i) => (
                 <label class="swatch" style={`--c:${c}`}><input type="radio" name="colour" value={c} checked={i === 0} /><span>{n}</span></label>
               ))}
             </fieldset>
@@ -142,24 +161,25 @@ const sheet = Object.keys(stickers) as StickerName[];
         </div>
       </section>
 
-      <section class="festival" id="festival">
+      <section class="crew" id="crew">
         <div class="wrap">
-          <h2>What happens between the coding</h2>
-          <p class="intro">The finals are a festival with a hackathon in the middle. The stickers are loose, so drag them wherever you like.</p>
-          <ul class="events">
-            {events.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}
-          </ul>
+          <h2>Run by young people</h2>
+          <div class="crew-text">
+            <p class="big">High School Hacks is organized by <a href="https://mlbangladesh.org">Machine Learning Bangladesh</a>, a volunteer-led community that has run hackathons, workshops and study groups since 2023. Young people lead this one.</p>
+            <div id="organize">
+              <p>We are looking for students from high schools and colleges to build this with us, from any district.</p>
+              <FormLink href={links.organizer} label="Join the student crew" pending="Applications aren’t open yet. They will appear here." />
+            </div>
+          </div>
         </div>
-        <div class="sheet" id="sheet">
-          {sheet.map((name) => <button type="button" class={`loose l-${name}`} aria-label={`${stickers[name].label} sticker. Use arrow keys to move it.`}><Sticker name={name} /></button>)}
-        </div>
+        <img src={`${base}stills/crew.webp`} width="2000" height="620" loading="lazy" alt="" />
       </section>
 
       <section class="parents" id="parents">
         <div class="wrap parents-grid">
           <div class="parents-head">
             <h2>For parents and schools</h2>
-            <p>The organizers are students, and many of the people taking part will be 11 or 12 years old. These are the rules we are planning the event around.</p>
+            <p>Many of the people taking part will be 11 or 12 years old. These are the rules we are planning the event around.</p>
             {links.codeOfConduct && <a href={links.codeOfConduct}>Read the Code of Conduct</a>}
           </div>
           <dl>{safeguarding.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
@@ -168,18 +188,17 @@ const sheet = Object.keys(stickers) as StickerName[];
 
       <section class="sponsors" id="sponsors">
         <div class="wrap">
+          <h2>Keep it free for every student</h2>
           <div class="sponsors-head">
-            <h2>Keep it free for every student</h2>
-            <div>
-              <p>Students never pay to take part, so sponsors cover the cost. Sponsoring does not buy a place in the finals or a say in the judging.</p>
-              <p>We plan to run our finances through <a href="https://hackclub.com/fiscal-sponsorship/">HCB, Hack Club’s fiscal sponsorship program</a>. Once that is in place, contributions will go through a US 501(c)(3) nonprofit, which can make them tax-deductible for US donors.</p>
-            </div>
+            <p>Students never pay to take part, so sponsors cover the cost. Sponsoring does not buy a place in the finals or a say in the judging.</p>
+            <p>We plan to run our finances through <a href="https://hackclub.com/fiscal-sponsorship/">HCB, Hack Club’s fiscal sponsorship program</a>. Once that is in place, contributions will go through a US 501(c)(3) nonprofit, which can make them tax-deductible for US donors.</p>
           </div>
-          <table>
-            <caption>Ways to sponsor</caption>
-            <tbody>{tiers.map(([name, text]) => <tr><th scope="row">{name}</th><td>{text}</td></tr>)}</tbody>
-          </table>
-          <FormLink href={links.prospectus} label="Request prospectus" pending="The prospectus is being written. The request link will open here." />
+          <ul class="tiers">{tiers.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+          <div class="mail">
+            <p>Write to us about sponsoring or partnering</p>
+            <a class="mail-link" href={mail}>{email}</a>
+            <FormLink href={links.prospectus} label="Request prospectus" pending="The prospectus is being written. The request link will open here." />
+          </div>
         </div>
       </section>
 
@@ -203,10 +222,15 @@ const sheet = Object.keys(stickers) as StickerName[];
             <p>Tell us you’re interested and we’ll let you know when the qualifier opens.</p>
             <FormLink href={links.preRegister} label="Pre-register interest" pending="The form isn’t open yet. It will appear here." />
           </div>
-          <div class="join-row" id="organize">
-            <h3>Teen organizers, grades 11–12</h3>
-            <p>Help run the festival from any district, as part of the student team.</p>
-            <FormLink href={links.organizer} label="Join as a teen organizer" pending="Applications aren’t open yet. They will appear here." />
+          <div class="join-row">
+            <h3>High school and college students</h3>
+            <p>Help run the festival from any district, as part of the student crew.</p>
+            <a class="btn" href="#crew">See the student crew</a>
+          </div>
+          <div class="join-row">
+            <h3>Sponsors and partners</h3>
+            <p>Help keep it free. Email Machine Learning Bangladesh.</p>
+            <a class="btn" href={mail}>Email us</a>
           </div>
         </div>
       </section>
@@ -214,14 +238,15 @@ const sheet = Object.keys(stickers) as StickerName[];
 
     <footer>
       <div class="wrap">
-        <p class="logo">High School Hacks 2027</p>
-        <p>Led by grade 11–12 students across Bangladesh and advised by the team behind Machine Learning Bangladesh.</p>
+        <p>Organized by <a href="https://mlbangladesh.org">Machine Learning Bangladesh</a> and led by young people from high schools and colleges.</p>
+        <p><a href={`mailto:${email}`}>{email}</a></p>
         <p><a href="https://github.com/mevan101/high-school-hacks">Site source on GitHub</a></p>
         <p class="credit">District boundaries: <a href="https://www.geoboundaries.org/">geoBoundaries</a>, from the Bangladesh Bureau of Statistics and OCHA ROAP (<a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a>), simplified and recoloured.</p>
       </div>
+      <p class="wordmark" aria-hidden="true" data-widen>High School Hacks</p>
     </footer>
 
-    <script id="district-data" type="application/json" set:html={JSON.stringify(districts.map(({ name, bn, box }) => ({ name, bn, box }))).replace(/</g, '\\u003c')}></script>
+    <script id="district-data" type="application/json" set:html={JSON.stringify(districts.map(({ name, bn, box, color }) => ({ name, bn, box, color }))).replace(/</g, '\\u003c')}></script>
     <script>
       import '../scripts/site.ts';
     </script>
