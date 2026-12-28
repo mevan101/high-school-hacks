@@ -159,11 +159,11 @@ export function crowdHead(seg: number) {
     return flat;
   };
   return mergeGeometries([
-    tint(new THREE.SphereGeometry(0.2, seg, seg - 2).translate(0, 0.8, 0), '#fff'),
+    tint(new THREE.SphereGeometry(0.2, seg - 1, seg > 7 ? 6 : 5).translate(0, 0.8, 0), '#fff'),
     ...[-0.08, 0.08].map((z) => tint(new THREE.OctahedronGeometry(0.034).translate(0.185, 0.83, z), C.ink)),
   ])!;
 }
-export const crowdHair = (seg: number) => new THREE.SphereGeometry(0.228, seg, 4, 0, Math.PI * 2, 0, 1.3).rotateZ(0.6).translate(0, 0.803, 0);
+export const crowdHair = (seg: number) => new THREE.SphereGeometry(0.228, seg - 1, 3, 0, Math.PI * 2, 0, 1.3).rotateZ(0.6).translate(0, 0.803, 0);
 
 const hairs = new Map<string, THREE.Material>();
 function hairPaint(color: string) {
