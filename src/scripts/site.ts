@@ -47,7 +47,7 @@ const districts: District[] = JSON.parse($('#district-data').textContent!);
 const shapes = $$<SVGPathElement>('#map-districts path');
 const select = $<HTMLSelectElement>('#district');
 const canvas = $<HTMLCanvasElement>('#sticker-canvas');
-const paper = '#ffffff';
+const paper = '#ffffff', yolk = getComputedStyle(document.documentElement).getPropertyValue('--yolk').trim();
 
 const radios = $$<HTMLInputElement>('[name=colour]');
 let ride: { paint(name: string, scheme: number): void; turn(): void } | undefined;
@@ -87,7 +87,7 @@ function drawSticker() {
   ctx.fillStyle = 'rgb(18 40 43 / 0.45)';
   ctx.fill(path);
   place(0, 0);
-  ctx.fillStyle = '#ffc629';
+  ctx.fillStyle = yolk;
   ctx.fill(path);
   ctx.resetTransform();
 
@@ -104,6 +104,7 @@ function drawSticker() {
 
 function choose(i: number) {
   select.value = String(i);
+  $('#map-ring').setAttribute('d', shapes[i].getAttribute('d')!); // drawn on top, so neighbours don't cover the outline
   shapes.forEach((s, n) => {
     s.classList.toggle('chosen', n === i);
     s.setAttribute('aria-pressed', String(n === i));
@@ -148,13 +149,14 @@ $('#download').addEventListener('click', () => {
   });
 });
 
-/* Scroll: words light up, names slide, big letters widen */
+/* Scroll: words light up, names slide */
 const root = document.documentElement;
 const journey = $('.journey'), stage = $('.stage'), festival = $('#festival');
 const beats = $$('[data-at]').map((el) => ({ el, at: el.dataset.at!.split(' ').map(Number) }));
 const words = $$('.promise-text span'), promise = $('.promise-text');
-const slides = $$('[data-slide]'), wide = $$('[data-widen]');
-const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
+const slides = $$('[data-slide]');
+// blue to yellow goes by way of cream; mixed directly they turn olive
+const grounds = [[0, 165, 222, 242], [0.27, 165, 222, 242], [0.345, 255, 241, 205], [0.42, 255, 201, 51], [0.72, 255, 201, 51], [0.84, 255, 158, 130], [1, 255, 158, 130]];
 
 const ride3d = track(journey);
 let shown = -1;
@@ -186,7 +188,6 @@ function motion() {
     words.forEach((w, n) => w.style.setProperty('--lit', String(Math.max(0, Math.min(1, lit - n)))));
   }
   for (const el of slides) if (near(el)) el.style.transform = `translate3d(${-25 + Number(el.dataset.slide) * (crossing(el) - 0.5) * 34}%,0,0)`;
-  for (const el of wide) if (near(el)) el.style.setProperty('--wdth', String(75 + Math.min(1, crossing(el) * 1.9) * 50));
 }
 
 /* Animation on or off, remembered until the tab closes */
@@ -237,7 +238,7 @@ if (root.classList.contains('motion')) {
     waiting.clear();
     for (const { el } of beats) el.removeAttribute('style');
     for (const w of words) w.removeAttribute('style');
-    for (const el of [stage, journey, $('.rail'), ...slides, ...wide]) el.removeAttribute('style');
+    for (const el of [stage, journey, $('.rail'), ...slides]) el.removeAttribute('style');
     calm.textContent = 'Turn on animation';
   };
   for (const b of $$('[data-calm]')) b.addEventListener('click', () => {

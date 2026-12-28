@@ -19,6 +19,8 @@ Bangladesh as a painted wooden toy board. The districts are puzzle pieces, stude
 
 - Use the colour variables in `src/styles/site.css`. Each section is one full-width field of flat colour.
 - Anek Latin for everything in English and Anek Bangla for Bangla (always with `lang="bn"`). Big headings are weight 800 and slightly condensed.
+- The flat map sits on the blue tray (`--sea`) with white joints. Don't put it straight on yellow: white and orange pieces vanish there.
+- Letters and numbers keep one width. Don't animate `font-stretch`: the big division number grew until it ran into the text beside it.
 - Never colour a district blue or teal in 3D: on the blue tray it looks like missing land.
 - The rickshaw follows photographs of real Dhaka rickshaws (hood appliqué, painted backboard, tinsel, bench behind the rider). Keep it that way, and keep religious imagery off it.
 - People are peg people: `person()` for close-ups, `crowdHead()` and `crowdHair()` for the crowd. Vary skin, hair and clothes with `SKIN` and `HAIR`; no arms, no jokes about anyone's looks.

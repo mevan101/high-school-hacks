@@ -203,3 +203,29 @@ test('turning animation off early stops the later 3D scenes from loading', async
   }
   expect(loaded).toEqual([]);
 });
+
+test('the big grade numbers keep one width while scrolling and stay clear of the text and the screen edge', async ({ page }) => {
+  test.slow();
+  for (const width of [390, 901, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.load('800 200px "Anek Latin Variable"', '6–8'));
+    for (const id of ['juniors', 'seniors']) {
+      await page.locator(`#tab-${id}`).click();
+      const widths = new Set<number>();
+      for (const offset of [-700, -350, 0]) {
+        const { wide, room } = await page.evaluate(async ([id, offset]) => {
+          const grade = document.querySelector<HTMLElement>(`#${id} .grade`)!, range = document.createRange();
+          scrollTo(0, grade.getBoundingClientRect().top + scrollY + Number(offset));
+          await new Promise((done) => setTimeout(done, 700));
+          range.selectNodeContents(grade);
+          const text = range.getBoundingClientRect(), beside = grade.nextElementSibling!.getBoundingClientRect();
+          return { wide: Math.round(text.width), room: (beside.left > text.left + 40 ? beside.left : innerWidth) - text.right };
+        }, [id, offset] as const);
+        widths.add(wide);
+        expect(room, `${id} at ${width}px`).toBeGreaterThan(16);
+      }
+      expect(widths.size, `${id} at ${width}px changes width`).toBe(1);
+    }
+  }
+});

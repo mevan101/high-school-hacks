@@ -40,7 +40,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
         <p class="foot-links"><a href={`mailto:${email}`}>{email}</a> <a href={`${base}join/`}>Pre-register</a> <a href={`${base}consent/`}>Parent consent form</a> <a href="https://github.com/mevan101/high-school-hacks">Site source</a></p>
         <slot name="footer" />
       </div>
-      {home && <p class="wordmark" aria-hidden="true" data-widen>High School Hacks</p>}
+      {home && <p class="wordmark" aria-hidden="true">High School Hacks</p>}
     </footer>
   </body>
 </html>

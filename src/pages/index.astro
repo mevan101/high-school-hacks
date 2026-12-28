@@ -88,7 +88,7 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
           </div>
           {divisions.map((d, i) => (
             <div class="division" role="tabpanel" id={d.id} aria-labelledby={`tab-${d.id}`} tabindex="0" hidden={i !== 0}>
-              <p class="grade" aria-hidden="true" data-widen>{d.grades}</p>
+              <p class="grade" aria-hidden="true">{d.grades}</p>
               <div>
                 <p class="division-lead">{d.lead}</p>
                 <dl>{d.builds.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
@@ -145,6 +145,7 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
           <canvas id="sticker-canvas" width="1080" height="1080" role="img" aria-label="Preview of your district sticker"></canvas>
           <svg id="map" viewBox="0 0 720 1000" role="group" aria-label="Choose a district on the map">
             <g id="map-districts">{districts.map((d, i) => <path class={`c${d.color}${d.name === 'Dhaka' ? ' chosen' : ''}`} d={d.d} data-i={i} role="button" aria-label={d.name} aria-pressed={d.name === 'Dhaka' ? 'true' : 'false'} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}</g>
+            <path id="map-ring" d={districts.find((d) => d.name === 'Dhaka')!.d} aria-hidden="true" />
           </svg>
         </div>
       </section>
