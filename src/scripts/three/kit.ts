@@ -3,11 +3,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { C, flower } from '../draw';
 
-export const C = {
-  ink: '#12282b', white: '#fffaf0', yolk: '#ffbe1a', pink: '#f02d7d', red: '#e2331c', orange: '#ff7a1f',
-  green: '#0c8a5b', teal: '#0c7f8c', sky: '#8fd6ef', wood: '#e0a968',
-};
 export const SKIN = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
 export const HAIR = [C.ink, '#1c1512', '#3a2318'];
 export type Vec = [number, number, number];
@@ -125,26 +122,6 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
 export function art(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, side: THREE.Side = THREE.FrontSide) {
   return new THREE.MeshStandardMaterial({ map: canvasTexture(w, h, draw), roughness: 0.38, side });
 }
-/** The layered flower painted on rickshaw panels. */
-export function flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, colors = [C.pink, C.white, C.yolk]) {
-  colors.forEach((color, k) => {
-    const rr = r * (1 - k * 0.3), n = 10 - k * 2;
-    c.fillStyle = color;
-    for (let i = 0; i < n; i++) {
-      c.save();
-      c.translate(x, y);
-      c.rotate((i / n) * Math.PI * 2 + k * 0.3);
-      c.beginPath();
-      c.ellipse(0, -rr * 0.6, rr * 0.24, rr * 0.42, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    }
-  });
-  c.fillStyle = C.red;
-  c.beginPath();
-  c.arc(x, y, r * 0.17, 0, Math.PI * 2);
-  c.fill();
-}
 
 /** Peg person: one lathed profile, foot at y = 0, one unit tall. */
 export function pegGeometry(seg: number) {
@@ -239,4 +216,4 @@ export function tent(radius: number, height: number) {
   g.add(mesh(new THREE.ExtrudeGeometry(flag, { depth: 0.014, bevelEnabled: false }), C.pink, [0.01, height * 2.04, 0]));
   return g;
 }
-export { THREE, steel, hairPaint };
+export { THREE, C, flower, steel, hairPaint };

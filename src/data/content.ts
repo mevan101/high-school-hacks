@@ -25,13 +25,14 @@ export const divisions = [
   },
 ];
 
-export const events = [
+/** Name, what it is, and for the toys you can open: the button's words and the page. */
+export const events: [string, string, [string, string]?][] = [
   ['Expo demos', 'Like a science fair. People walk up, you show them the thing.'],
   ['Hardware and AI petting zoo', 'Gadgets and models you’re allowed to poke.'],
-  ['UI and meme speedruns', 'One prompt, one short timer, everyone watching.'],
-  ['Live mini-\u2060games', 'For when your code has stopped compiling.'],
+  ['UI and meme speedruns', 'One prompt, one short timer, everyone watching.', ['Beat the clock', 'play/#clock']],
+  ['Live mini-\u2060games', 'For when your code has stopped compiling.', ['Enter the game zone', 'play/']],
   ['Sticker trading', 'Bring some, swap some, cover your laptop.'],
-  ['Instant photo booth', 'Go in with your team, come out with a photo.'],
+  ['Instant photo booth', 'Go in with your team, come out with a photo.', ['Open the photo booth', 'booth/']],
   ['Workshops', 'Learn it in the morning, use it the same day.'],
 ];
 

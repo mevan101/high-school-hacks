@@ -105,11 +105,14 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
           <div class="rail">
             <h2>Between the coding</h2>
             <ul>
-              {events.map(([name, text]) => (
+              {events.map(([name, text, open]) => (
                 <li>
                   <div class="slot" data-toy></div>
                   <h3>{name}</h3>
-                  <p>{text}</p>
+                  <div class="say">
+                    <p>{text}</p>
+                    {open && <a class="btn btn-main" href={base + open[1]}>{open[0]}</a>}
+                  </div>
                 </li>
               ))}
             </ul>

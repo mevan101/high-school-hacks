@@ -1,0 +1,90 @@
+---
+import Page from '../layouts/Page.astro';
+import districts from '../data/districts.json';
+import '../styles/play.css';
+const base = import.meta.env.BASE_URL;
+const frames = [['Red', '#cf2b14'], ['Blue', '#1f5fbf'], ['Green', '#075c43'], ['Pink', '#d3186a']];
+const clothes = [['Pink', '#f02d7d'], ['Yellow', '#ffbe1a'], ['Teal', '#0c7f8c'], ['Red', '#e2331c'], ['Green', '#0c8a5b'], ['White', '#fffaf0']];
+const hair = ['Short', 'Bob', 'Bun', 'Scarf', 'Cap'];
+const skin = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
+const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'], ['flower', 'Flower'], ['badge', '৬৪ badge']];
+---
+<Page title="Photo booth | High School Hacks 2027" description="Take a photo strip in a painted Bangladeshi frame, with your camera or with peg people. Photos stay on your device.">
+  <section class="booth" id="booth-top">
+    <div class="wrap">
+      <h1>Photo booth</h1>
+      <noscript><p class="big">The booth needs JavaScript.</p></noscript>
+
+      <div id="step-start" class="booth-start">
+        <div>
+          <p class="big">Three photos, one painted strip.</p>
+          <div class="ctas">
+            <button class="btn btn-main" id="use-camera" type="button">Use my camera</button>
+            <button class="btn" id="use-pegs" type="button">Make peg people</button>
+          </div>
+          <p id="start-status" role="status"></p>
+          <p>Photos stay on this device. We never see them, and nothing is uploaded. If you’re under 18, ask a parent before you share one, and ask everyone in it too.</p>
+          <p class="bn-text" lang="bn">ছবি শুধু তোমার ডিভাইসেই থাকে। আমরা দেখি না, কোথাও পাঠাই না।</p>
+        </div>
+        <img src={`${base}stills/strip.webp`} width="720" height="1874" alt="A finished strip: three pictures of peg people in a red painted frame" />
+      </div>
+
+      <div id="step-booth" class="booth-live" hidden>
+        <div class="booth-view">
+          <canvas id="view" width="960" height="720" tabindex="0" role="img" aria-label="Live picture. Arrow keys move the prop you picked."></canvas>
+          <p id="count" class="count" aria-live="assertive"></p>
+        </div>
+        <div class="booth-controls">
+          <div class="ctas">
+            <button class="btn btn-main" id="snap" type="button">Take three photos</button>
+            <button class="btn" id="leave" type="button">Leave the booth</button>
+          </div>
+          <p id="booth-status" role="status"></p>
+          <fieldset>
+            <legend>Dress up</legend>
+            {props.map(([id, label]) => <button class="btn" type="button" data-prop={id}>{label}</button>)}
+          </fieldset>
+          <div class="prop-tools" id="prop-tools" hidden>
+            <button class="btn" id="bigger" type="button">Bigger</button>
+            <button class="btn" id="smaller" type="button">Smaller</button>
+            <button class="btn" id="remove" type="button">Remove</button>
+          </div>
+          <div id="looks" hidden>
+            <fieldset>
+              <legend>Your team</legend>
+              <div id="people"></div>
+              <button class="btn" id="add-person" type="button">Add a friend</button>
+              <button class="btn" id="drop-person" type="button">Take one out</button>
+            </fieldset>
+            <fieldset><legend>Clothes</legend>{clothes.map(([n, c], i) => <label class="swatch" style={`--c:${c}`}><input type="radio" name="clothes" value={i} /><span>{n}</span></label>)}</fieldset>
+            <fieldset><legend>Hair</legend>{hair.map((n, i) => <label class="choice"><input type="radio" name="hair" value={i} /><span>{n}</span></label>)}</fieldset>
+            <fieldset><legend>Skin</legend>{skin.map((c, i) => <label class="swatch" style={`--c:${c}`}><input type="radio" name="skin" value={i} /><span class="sr">Skin tone {i + 1}</span></label>)}</fieldset>
+          </div>
+        </div>
+      </div>
+
+      <div id="step-result" class="booth-result" hidden>
+        <canvas id="strip" role="img" aria-label="Your photo strip"></canvas>
+        <div>
+          <h2 id="result-title" tabindex="-1">Here’s your strip</h2>
+          <div class="field">
+            <label for="booth-district">District</label>
+            <select id="booth-district">{districts.map((d, i) => <option value={i} selected={d.name === 'Dhaka'}>{d.name}</option>)}</select>
+          </div>
+          <fieldset><legend>Frame</legend>{frames.map(([n, c], i) => <label class="swatch" style={`--c:${c}`}><input type="radio" name="frame" value={c} checked={i === 0} /><span>{n}</span></label>)}</fieldset>
+          <div class="ctas">
+            <button class="btn btn-main" id="save" type="button">Save the strip</button>
+            <button class="btn" id="again" type="button">Take it again</button>
+            <button class="btn" id="start-over" type="button">Throw it away</button>
+          </div>
+          <p id="save-status" role="status"></p>
+          <p>It’s only on this page until you save it. Ask everyone in the photo before you share it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script id="district-data" type="application/json" set:html={JSON.stringify(districts.map(({ name, bn }) => ({ name, bn }))).replace(/</g, '\\u003c')}></script>
+  <script>
+    import '../scripts/booth.ts';
+  </script>
+</Page>

@@ -37,7 +37,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <footer>
       <div class="wrap">
         <p>Organized by <a href="https://mlbangladesh.org">Machine Learning Bangladesh</a>, led by young people.</p>
-        <p class="foot-links"><a href={`mailto:${email}`}>{email}</a> <a href={`${base}join/`}>Pre-register</a> <a href={`${base}consent/`}>Parent consent form</a> <a href="https://github.com/mevan101/high-school-hacks">Site source</a></p>
+        <p class="foot-links"><a href={`mailto:${email}`}>{email}</a> <a href={`${base}join/`}>Pre-register</a> <a href={`${base}play/`}>Game zone</a> <a href={`${base}booth/`}>Photo booth</a> <a href={`${base}consent/`}>Parent consent form</a> <a href="https://github.com/mevan101/high-school-hacks">Site source</a></p>
         <slot name="footer" />
       </div>
       {home && <p class="wordmark" aria-hidden="true">High School Hacks</p>}
