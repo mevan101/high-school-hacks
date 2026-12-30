@@ -175,6 +175,7 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
             <p class="bn-text" lang="bn">১৮ বছরের কম বয়সী সবার জন্য মা, বাবা বা অভিভাবকের সম্মতি লাগবে।</p>
             <a class="btn btn-main" href={`${base}consent/`}>See the consent form</a>
             {links.codeOfConduct && <a href={links.codeOfConduct}>Read the Code of Conduct</a>}
+            <img src={`${base}stills/family.webp`} width="1000" height="640" loading="lazy" alt="" />
           </div>
           <dl>{safeguarding.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
         </div>
@@ -187,7 +188,7 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
             <p>Sponsors cover the cost. That doesn’t buy a place in the finals or a say in the judging.</p>
             <p>We plan to run our finances through <a href="https://hackclub.com/fiscal-sponsorship/">HCB, Hack Club’s fiscal sponsorship program</a>. Once in place, gifts go through a US 501(c)(3) nonprofit and can be tax-deductible for US donors.</p>
           </div>
-          <ul class="tiers">{tiers.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+          <ul class="tiers">{tiers.map(([name, text, art, w, h]) => <li><div><h3>{name}</h3><p>{text}</p></div><img src={`${base}stills/${art}.webp`} width={w} height={h} loading="lazy" alt="" /></li>)}</ul>
           <div class="mail">
             <p>Write to us</p>
             <a class="mail-link" href={mail}>{email}</a>
@@ -198,7 +199,10 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
 
       <section class="faq" id="faq">
         <div class="wrap">
-          <h2>Questions people ask</h2>
+          <div class="faq-head">
+            <h2>Questions people ask</h2>
+            <img src={`${base}stills/askers.webp`} width="860" height="720" loading="lazy" alt="" />
+          </div>
           {faq.map(([who, items]) => (
             <div class="faq-group">
               <h3>{who}</h3>
@@ -226,6 +230,10 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
             <p>Keep it free for everyone.</p>
             <a class="btn" href={mail}>Email us</a>
           </div>
+        </div>
+        <div class="last">
+          <img class="still" src={`${base}stills/last.webp`} width="2000" height="560" loading="lazy" alt="" />
+          <canvas id="last" aria-hidden="true"></canvas>
         </div>
       </section>
     <Fragment slot="footer">

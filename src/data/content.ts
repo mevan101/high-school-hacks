@@ -57,12 +57,13 @@ export const formTerms = [
   ['I can withdraw this consent at any time by writing to info@mlbangladesh.org.', 'আমি যেকোনো সময় info@mlbangladesh.org ঠিকানায় লিখে এই সম্মতি প্রত্যাহার করতে পারি।'],
 ];
 
+/** Name, what it means, then the picture in public/stills/ and its size. */
 export const tiers = [
-  ['Title', 'Lead partner, from the online qualifier to the finals.'],
-  ['Gold', 'Backs the full event, both divisions.'],
-  ['Track / Challenge', 'Sets a problem that students can choose to build for.'],
-  ['In-kind / Credits', 'Hardware, software credits, space, food or printing.'],
-];
+  ['Title', 'Lead partner, from the online qualifier to the finals.', 'tent', 700, 640],
+  ['Gold', 'Backs the full event, both divisions.', 'stage', 760, 640],
+  ['Track / Challenge', 'Sets a problem that students can choose to build for.', 'puzzle', 760, 520],
+  ['In-kind / Credits', 'Hardware, software credits, space, food or printing.', 'supplies', 760, 600],
+] as const;
 
 export const faq = [
   ['Students', [

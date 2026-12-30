@@ -44,7 +44,7 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   sun.shadow.radius = 4;
   scene.add(sun, sun.target);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 80);
-  let quality = 1, slow = 0, seen = 0;
+  let quality = 1, slow = 0, seen = 0, spent = 0;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -57,10 +57,12 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   /** Feed it frame times while the scene moves. A device that can't keep up gets fewer pixels, not fewer frames. */
   const tune = (dt: number) => {
     seen++;
+    spent += dt;
     if (dt > 0.023) slow++;
-    if (seen < 30) return;
-    if (slow > 14 && quality > 0.5) { quality *= 0.8; resize(); }
-    seen = slow = 0;
+    // judge after 30 frames, or sooner when each one takes so long that 30 would be a long wait
+    if (seen < 30 && (spent < 0.8 || seen < 6)) return;
+    if (slow > seen * 0.47 && quality > 0.5) { quality = Math.max(0.45, quality * (spent / seen > 0.06 ? 0.65 : 0.8)); resize(); }
+    seen = slow = spent = 0;
   };
   return { renderer, scene, camera, sun, resize, tune, calm: () => quality < 0.7 };
 }

@@ -193,11 +193,11 @@ test('switching reduced motion on and off keeps slides still and the animation b
 
 test('turning animation off early stops the later 3D scenes from loading', async ({ page }) => {
   await page.goto('./');
-  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
   const loaded: string[] = [];
-  page.on('request', (r) => { if (/three\/(fair|ride|crew)\.ts/.test(r.url())) loaded.push(r.url()); });
+  page.on('request', (r) => { if (/\/(fair|ride|crew|last)\.[\w.-]*(ts|js)/.test(r.url())) loaded.push(r.url()); });
   await page.locator('.ride-tools [data-calm]').click();
-  for (const id of ['festival', 'sticker', 'crew']) {
+  for (const id of ['festival', 'sticker', 'crew', 'join']) {
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
   }
@@ -228,4 +228,36 @@ test('the big grade numbers keep one width while scrolling and stay clear of the
       expect(widths.size, `${id} at ${width}px changes width`).toBe(1);
     }
   }
+});
+
+test('every picture loads and nothing scrolls sideways', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('./');
+    for (const img of await page.locator('main img').all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth), { message: (await img.getAttribute('src'))! }).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('on a phone the rickshaw sits above the choices that repaint it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await page.waitForTimeout(500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const top = (s: string) => page.locator(s).evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  expect(await top('#ride')).toBeLessThan(await top('.maker-form'));
+  expect((await top('#download')) - (await top('#ride'))).toBeLessThan(844);
+});
+
+test('the rickshaw rides in at the end of the page', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForTimeout(500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  await page.locator('#last').scrollIntoViewIfNeeded();
+  await expect(page.locator('#last')).toHaveClass(/ready/, { timeout: 20000 });
+  await expect(page.locator('.last img')).toBeHidden();
 });

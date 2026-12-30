@@ -38,6 +38,9 @@ Plain and specific, the way a student organizer would say it. No "unleash", "emp
 
 - Scroll motion must show something about the event. Two pinned scenes (`.journey`, `.festival`) are enough; don't add fade-in reveals to other sections.
 - Captions and 3D read the same eased position from `track()`. Don't read `scrollY` or measure elements inside a frame.
+- Animate with real time (`dt` or `now`), never a fixed step per frame. On a slow phone fixed steps play in slow motion.
+- All 64 districts are in view from the first frame. A board that starts empty looks like missing land.
+- Pictures that don't need to move are drawn once from `props.ts` with `scripts/stills.mjs`. Don't add another live canvas for them.
 - `bake()` still models, instance repeats, and check draw calls when you add anything.
 - Never take over native scrolling. Draw only while a scene is on screen and something changed (`onTick` in `src/scripts/scroll.ts`).
 - With `prefers-reduced-motion` or no WebGL, the `.motion` class is absent and the page must read fully with stills.
