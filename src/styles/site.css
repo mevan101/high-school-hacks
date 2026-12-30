@@ -165,7 +165,7 @@ h1 span:nth-child(1) { --go: -70; } h1 span:nth-child(2) { --go: -105; } h1 span
 .motion .slot { grid-column: 1 / -1; margin-bottom: 8svh; }
 .motion .rail li h3 { grid-row: 2; max-width: 10ch; }
 .motion .rail li { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); column-gap: 28px; }
-.motion .rail li .say { grid-row: 2; margin: 0; padding-top: 46px; align-self: end; }
+.motion .rail li .say { grid-row: 2; margin: 0; align-self: end; }
 
 /* Sticker maker */
 .maker { background: var(--yolk); padding-block: clamp(72px, 10vw, 140px); }
@@ -338,7 +338,7 @@ footer p { max-width: 44em; }
   .motion .beat p:last-child { margin-top: 12px; }
   .motion .rail li { width: 80vw; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 92vw) auto auto; align-content: center; }
   .motion .slot { margin-bottom: 28px; }
-  .motion .rail li .say { grid-row: 3; margin-top: 10px; padding-top: 0; align-self: start; min-height: 8.2em; }
+  .motion .rail li .say { grid-row: 3; margin-top: 10px; align-self: start; min-height: 8.2em; }
   .motion .rail h2 { width: 84vw; font-size: clamp(3.5rem, 17vw, 9rem); }
 }
 @media (max-width: 600px) {

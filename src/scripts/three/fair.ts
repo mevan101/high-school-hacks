@@ -53,8 +53,8 @@ export function startFair(track: HTMLElement, rail: HTMLElement, canvas: HTMLCan
     const shift = p * travel;
     rail.style.transform = `translate3d(${-shift}px,0,0)`;
     const dist = 16, perPx = (2 * dist * Math.tan(THREE.MathUtils.degToRad(12))) / height;
-    // the camera looks level and slightly down; the floor line sits at the slots' bottom edge
-    const base = places[0]?.y ?? height;
+    // the camera looks level and slightly down; one floor for all, above the tallest caption
+    const base = Math.min(height, ...places.map((o) => o.y));
     camera.position.set(0, 2.1, dist);
     camera.rotation.set(0, 0, 0);
     camera.setViewOffset(width, height, 0, 0, width, height);
