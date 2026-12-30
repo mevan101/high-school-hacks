@@ -1,0 +1,73 @@
+---
+import Page from '../layouts/Page.astro';
+import districts from '../data/districts.json';
+import '../styles/play.css';
+const base = import.meta.env.BASE_URL;
+---
+<Page title="Game zone | High School Hacks 2027" description="Three small games from High School Hacks: ride a rickshaw through traffic, find districts on the map, and stop the clock.">
+  <section class="game rush" id="rush">
+    <div class="wrap">
+      <div class="zone-head">
+        <h1>Game zone</h1>
+        <noscript><p class="big">The games need JavaScript.</p></noscript>
+        <p class="zone-links"><a class="btn" href="#rush-stage">Rickshaw rush</a> <a class="btn" href="#find">Find the district</a> <a class="btn" href="#clock">Stop the clock</a></p>
+      </div>
+      <div class="rush-stage" id="rush-stage" tabindex="-1" role="group" aria-label="Rickshaw rush">
+        <canvas id="rush-canvas" aria-hidden="true"></canvas>
+        <p class="score"><span>Students <b id="rush-students">0</b></span> <span>Bumps left <b id="rush-bumps">3</b></span></p>
+        <div class="cover" id="rush-cover">
+          <h2>Rickshaw rush</h2>
+          <p id="rush-say" role="status">Pick up students and miss the traffic. Three bumps and the ride is over.</p>
+          <button class="btn btn-main" id="rush-play" type="button" disabled>Loading</button>
+        </div>
+      </div>
+      <div class="steer">
+        <button class="btn btn-main" type="button" data-steer="-1">Left</button>
+        <p>Tap a side, or use the arrow keys. <b id="rush-best"></b></p>
+        <button class="btn btn-main" type="button" data-steer="1">Right</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="game find" id="find">
+    <div class="wrap find-grid">
+      <div class="find-text">
+        <h2>Find the district</h2>
+        <p>Ten names. How many can you put on the map?</p>
+        <div class="find-panel" role="status">
+          <p id="find-round" class="find-round"></p>
+          <p id="find-ask" class="find-ask">Ready?</p>
+          <p id="find-note">Only your first try counts.</p>
+        </div>
+        <button class="btn btn-main" id="find-go" type="button">Start</button>
+        <p><b id="find-best"></b></p>
+      </div>
+      <svg id="find-map" viewBox="0 0 720 1000" role="group" aria-label="Map of the 64 districts">
+        {districts.map((d) => <path class={`c${d.color}`} d={d.d} role="button" aria-label={d.name} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}
+      </svg>
+    </div>
+  </section>
+
+  <section class="game clock" id="clock">
+    <div class="wrap">
+      <h2>Stop the clock at 6.40</h2>
+      <p>One second for every ten districts. The numbers hide after two seconds, so count in your head.</p>
+      <p class="digits" id="clock-digits" aria-hidden="true">0.00</p>
+      <button class="btn" id="clock-go" type="button">Start</button>
+      <p id="clock-note" role="status"></p>
+      <p><b id="clock-best"></b></p>
+    </div>
+  </section>
+
+  <section class="game more">
+    <div class="wrap">
+      <h2>Now take a photo</h2>
+      <p>With your camera or without it.</p>
+      <a class="btn btn-main" href={`${base}booth/`}>Open the photo booth</a>
+    </div>
+  </section>
+  <script id="district-data" type="application/json" set:html={JSON.stringify(districts.map(({ name, bn, box }) => ({ name, bn, box }))).replace(/</g, '\\u003c')}></script>
+  <script>
+    import '../scripts/play.ts';
+  </script>
+</Page>

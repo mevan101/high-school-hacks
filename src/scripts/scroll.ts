@@ -24,7 +24,7 @@ const place = (el: Element) => {
 const root = document.documentElement;
 function loop(now: number) {
   if (!root.classList.contains('motion')) { frame = 0; return; }
-  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+  const dt = Math.min(0.25, Math.max(0.001, (now - last) / 1000)); // real time, so a slow phone sees bigger steps, not slow motion;
   last = now;
   frame = 0;
   y = scrollY;

@@ -50,7 +50,7 @@ const canvas = $<HTMLCanvasElement>('#sticker-canvas');
 const paper = '#ffffff', yolk = getComputedStyle(document.documentElement).getPropertyValue('--yolk').trim();
 
 const radios = $$<HTMLInputElement>('[name=colour]');
-let ride: { paint(name: string, scheme: number): void; turn(): void } | undefined;
+let ride: { paint(name: string, scheme: number): void; turn(): void } | undefined, last: { paint(name: string, scheme: number): void } | undefined;
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => string, px: number, max: number) {
   ctx.font = font(px);
@@ -99,7 +99,7 @@ function drawSticker() {
   ctx.font = '600 42px "Anek Latin Variable"';
   ctx.fillText('High School Hacks 2027', 540, 960);
   canvas.setAttribute('aria-label', `Sticker preview for ${d.name}`);
-  ride?.paint(d.bn, radios.findIndex((r) => r.checked));
+  for (const r of [ride, last]) r?.paint(d.bn, radios.findIndex((b) => b.checked));
 }
 
 function choose(i: number) {
@@ -261,5 +261,8 @@ if (root.classList.contains('motion')) {
     $('.ride').classList.add('ready');
   }).catch(() => {}));
   whenClose($('#crew'), '100% 0px', () => import('./three/crew').then(({ startCrew }) => { if (on()) startCrew($<HTMLCanvasElement>('#crew-toys')); }).catch(() => {}));
+  whenClose($('#join'), '100% 0px', () => import('./three/last').then(({ startLast }) => {
+    if (on()) last = startLast($<HTMLCanvasElement>('#last'), districts[Number(select.value)].bn, radios.findIndex((r) => r.checked));
+  }).catch(() => {}));
   $('#turn').addEventListener('click', () => ride?.turn());
 }

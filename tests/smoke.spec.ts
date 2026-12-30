@@ -193,11 +193,11 @@ test('switching reduced motion on and off keeps slides still and the animation b
 
 test('turning animation off early stops the later 3D scenes from loading', async ({ page }) => {
   await page.goto('./');
-  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
   const loaded: string[] = [];
-  page.on('request', (r) => { if (/three\/(fair|ride|crew)\.ts/.test(r.url())) loaded.push(r.url()); });
+  page.on('request', (r) => { if (/\/(fair|ride|crew|last)\.[\w.-]*(ts|js)/.test(r.url())) loaded.push(r.url()); });
   await page.locator('.ride-tools [data-calm]').click();
-  for (const id of ['festival', 'sticker', 'crew']) {
+  for (const id of ['festival', 'sticker', 'crew', 'join']) {
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
   }
@@ -228,4 +228,131 @@ test('the big grade numbers keep one width while scrolling and stay clear of the
       expect(widths.size, `${id} at ${width}px changes width`).toBe(1);
     }
   }
+});
+
+test('every picture loads and nothing scrolls sideways', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('./');
+    for (const img of await page.locator('main img').all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth), { message: (await img.getAttribute('src'))! }).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('on a phone the rickshaw sits above the choices that repaint it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await page.waitForTimeout(500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  const top = (s: string) => page.locator(s).evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  expect(await top('#ride')).toBeLessThan(await top('.maker-form'));
+  expect((await top('#download')) - (await top('#ride'))).toBeLessThan(844);
+});
+
+test('the rickshaw rides in at the end of the page', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForTimeout(500);
+  test.skip(!(await page.evaluate(() => document.documentElement.classList.contains('motion'))), 'no WebGL here');
+  await page.locator('#last').scrollIntoViewIfNeeded();
+  await expect(page.locator('#last')).toHaveClass(/ready/, { timeout: 20000 });
+  await expect(page.locator('.last img')).toBeHidden();
+});
+
+test('the fair opens the game zone and the photo booth', async ({ page }) => {
+  await page.goto('./');
+  const links = page.locator('.rail a');
+  await expect(links).toHaveCount(3);
+  for (const href of await links.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))) {
+    expect((await page.request.get(href)).ok()).toBe(true);
+  }
+  await page.getByRole('link', { name: 'Open the photo booth' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Photo booth' })).toBeVisible();
+});
+
+test('find the district: ten right answers score ten', async ({ page }) => {
+  await page.goto('./play/');
+  await page.locator('#find-go').click();
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.locator('#find-round')).toHaveText(`${i} of 10`);
+    const name = await page.locator('#find-ask').evaluate((el) => el.firstChild!.textContent!.trim());
+    await page.locator(`#find-map path[aria-label="${name}"]`).focus();
+    await page.locator(`#find-map path[aria-label="${name}"]`).dispatchEvent('click', { detail: 1 });
+  }
+  await expect(page.locator('#find-ask')).toHaveText('10 out of 10');
+  await page.reload();
+  await expect(page.locator('#find-best')).toHaveText('Your best: 10 out of 10');
+});
+
+test('the clock says how far off you were', async ({ page }) => {
+  await page.goto('./play/');
+  await page.locator('#clock-go').click();
+  await expect(page.locator('#clock-digits')).toHaveText('?.??', { timeout: 4000 });
+  await page.locator('#clock-go').press('Enter');
+  await expect(page.locator('#clock-note')).toContainText('seconds too early');
+});
+
+test('rickshaw rush starts, pauses and ends', async ({ page }) => {
+  await page.goto('./play/');
+  test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
+  await page.locator('#rush-play').click();
+  await expect(page.locator('#rush-cover')).toBeHidden();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#rush-say')).toHaveText('Paused.');
+  await page.locator('#rush-play').click();
+  // nobody steers, so the traffic wins
+  await expect(page.locator('#rush-play')).toHaveText('Play again', { timeout: 40000 });
+  await expect(page.locator('#rush-bumps')).toHaveText('0');
+});
+
+test('without 3D the game zone still has two games', async ({ page }) => {
+  await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (get as Function).call(this, kind, ...rest); } as typeof get; });
+  await page.goto('./play/');
+  await expect(page.locator('#rush-say')).toContainText('needs 3D graphics');
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-round')).toHaveText('1 of 10');
+});
+
+test('the booth asks for the camera only after a tap, turns it off, and sends nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: number; tracks: MediaStreamTrack[] };
+    w.asked = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      w.asked++;
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 480;
+      setInterval(() => { const g = c.getContext('2d')!; g.fillStyle = `hsl(${Date.now() % 360} 80% 60%)`; g.fillRect(0, 0, 640, 480); }, 60);
+      const s = c.captureStream(15);
+      w.tracks = s.getTracks();
+      return s;
+    };
+  });
+  await page.goto('./booth/');
+  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
+  const sent: string[] = [];
+  page.on('request', (r) => { if (r.method() !== 'GET' || !/^(https?:\/\/(127\.0\.0\.1|localhost)|blob:|data:)/.test(r.url())) sent.push(r.url()); });
+  await page.locator('#use-camera').click();
+  await page.locator('[data-prop=glasses]').click();
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 30000 });
+  expect(await page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every((t) => t.readyState === 'ended'))).toBe(true);
+  const saved = page.waitForEvent('download');
+  await page.locator('#save').click();
+  expect((await saved).suggestedFilename()).toBe('high-school-hacks-photo-booth.png');
+  expect(sent).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('data:image');
+});
+
+test('saying no to the camera still leaves a way in', async ({ page }) => {
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  await expect(page.locator('#start-status')).toContainText('The camera stayed off');
+  await expect(page.locator('#use-pegs')).toBeVisible();
 });

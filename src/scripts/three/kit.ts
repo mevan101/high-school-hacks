@@ -3,11 +3,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { C, flower } from '../draw';
 
-export const C = {
-  ink: '#12282b', white: '#fffaf0', yolk: '#ffbe1a', pink: '#f02d7d', red: '#e2331c', orange: '#ff7a1f',
-  green: '#0c8a5b', teal: '#0c7f8c', sky: '#8fd6ef', wood: '#e0a968',
-};
 export const SKIN = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
 export const HAIR = [C.ink, '#1c1512', '#3a2318'];
 export type Vec = [number, number, number];
@@ -44,7 +41,7 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   sun.shadow.radius = 4;
   scene.add(sun, sun.target);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 80);
-  let quality = 1, slow = 0, seen = 0;
+  let quality = 1, slow = 0, seen = 0, spent = 0;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -57,10 +54,12 @@ export function makeStage(canvas: HTMLCanvasElement, fov: number) {
   /** Feed it frame times while the scene moves. A device that can't keep up gets fewer pixels, not fewer frames. */
   const tune = (dt: number) => {
     seen++;
+    spent += dt;
     if (dt > 0.023) slow++;
-    if (seen < 30) return;
-    if (slow > 14 && quality > 0.5) { quality *= 0.8; resize(); }
-    seen = slow = 0;
+    // judge after 30 frames, or sooner when each one takes so long that 30 would be a long wait
+    if (seen < 30 && (spent < 0.8 || seen < 6)) return;
+    if (slow > seen * 0.47 && quality > 0.5) { quality = Math.max(0.45, quality * (spent / seen > 0.06 ? 0.65 : 0.8)); resize(); }
+    seen = slow = spent = 0;
   };
   return { renderer, scene, camera, sun, resize, tune, calm: () => quality < 0.7 };
 }
@@ -122,26 +121,6 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
 }
 export function art(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, side: THREE.Side = THREE.FrontSide) {
   return new THREE.MeshStandardMaterial({ map: canvasTexture(w, h, draw), roughness: 0.38, side });
-}
-/** The layered flower painted on rickshaw panels. */
-export function flower(c: CanvasRenderingContext2D, x: number, y: number, r: number, colors = [C.pink, C.white, C.yolk]) {
-  colors.forEach((color, k) => {
-    const rr = r * (1 - k * 0.3), n = 10 - k * 2;
-    c.fillStyle = color;
-    for (let i = 0; i < n; i++) {
-      c.save();
-      c.translate(x, y);
-      c.rotate((i / n) * Math.PI * 2 + k * 0.3);
-      c.beginPath();
-      c.ellipse(0, -rr * 0.6, rr * 0.24, rr * 0.42, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    }
-  });
-  c.fillStyle = C.red;
-  c.beginPath();
-  c.arc(x, y, r * 0.17, 0, Math.PI * 2);
-  c.fill();
 }
 
 /** Peg person: one lathed profile, foot at y = 0, one unit tall. */
@@ -237,4 +216,4 @@ export function tent(radius: number, height: number) {
   g.add(mesh(new THREE.ExtrudeGeometry(flag, { depth: 0.014, bevelEnabled: false }), C.pink, [0.01, height * 2.04, 0]));
   return g;
 }
-export { THREE, steel, hairPaint };
+export { THREE, C, flower, steel, hairPaint };

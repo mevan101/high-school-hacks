@@ -231,7 +231,7 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
   const at = follow(track);
   let p = at.p, intro = p > 0.04 ? 2.4 : 0, first = true, width = 0, height = 0;
   const upright = matchMedia('(max-aspect-ratio: 9/10)'); // the same test the stylesheet uses to put the words under the picture
-  let turnAt = -1, pegsAt = '', rideAt = '';
+  let turnAt = -1, pegsAt = '', rideAt = '', shade = 0;
 
   function draw(now: number, moving: boolean) {
     const start = 1 - Math.pow(1 - clamp(intro / 1.5), 3);
@@ -243,11 +243,10 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
       const w = wave > 0 && wave < 1 ? Math.max(0, Math.sin(clamp((wave * 1.7 - delay) / 0.7) * Math.PI)) * 0.55 : 0;
       lift[i] += ((hover === i ? 0.32 : 0) - lift[i]) * 0.22;
       if (lift[i] < 0.0005) lift[i] = 0;
-      const y = (1 - settle) * 3.2 + w + lift[i];
+      const y = (1 - settle) * 1.5 + w + lift[i];
       if (y === heights[i]) return;
       heights[i] = y;
       pieces.setMatrixAt(i, slide.makeTranslation(0, y, 0));
-      pieces.setVisibleAt(i, drop > 0);
     });
 
     const pop = clamp((p - 0.26) / 0.13), turn = clamp((p - 0.43) / 0.06), fly = clamp((p - 0.69) / 0.18);
@@ -366,7 +365,9 @@ export function startJourney(track: HTMLElement, canvas: HTMLCanvasElement, shap
     sun.target.position.set(target.x * near2, 0, target.z * near2);
     sun.position.copy(sun.target.position).add(new THREE.Vector3(-7, 13, 5));
 
-    renderer.shadowMap.needsUpdate ||= moving;
+    // shadows draw the whole crowd a second time, so a phone that is behind refreshes them every third frame
+    if (moving) shade++;
+    if (shade && (!moving || !struggling() || shade > 2)) { renderer.shadowMap.needsUpdate = true; shade = 0; }
     renderer.render(scene, camera);
   }
 
