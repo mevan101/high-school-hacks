@@ -1,13 +1,14 @@
 ---
 import Page from '../layouts/Page.astro';
 import districts from '../data/districts.json';
+import { cameras, props, backdrops, layouts, extraFrames } from '../data/booth';
+import { DESIGNS } from '../scripts/rickart';
 import '../styles/play.css';
 const base = import.meta.env.BASE_URL;
-const frames = [['Red', '#cf2b14'], ['Blue', '#1f5fbf'], ['Green', '#075c43'], ['Pink', '#d3186a']];
+const frames = [...DESIGNS.map((d) => [d.id, d.name]), ...extraFrames];
 const clothes = [['Pink', '#f02d7d'], ['Yellow', '#ffbe1a'], ['Teal', '#0c7f8c'], ['Red', '#e2331c'], ['Green', '#0c8a5b'], ['White', '#fffaf0']];
 const hair = ['Short', 'Bob', 'Bun', 'Scarf', 'Cap'];
 const skin = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
-const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'], ['flower', 'Flower'], ['badge', '৬৪ badge']];
 ---
 <Page title="Photo booth | High School Hacks 2027" description="Take a photo strip in a painted Bangladeshi frame, with your camera or with peg people. Photos stay on your device.">
   <section class="booth" id="booth-top">
@@ -17,7 +18,7 @@ const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'
 
       <div id="step-start" class="booth-start">
         <div>
-          <p class="big">Three photos, one painted strip.</p>
+          <p class="big">Eight cameras, a box of props, and three photos to keep.</p>
           <div class="ctas">
             <button class="btn btn-main" id="use-camera" type="button">Use my camera</button>
             <button class="btn" id="use-pegs" type="button">Make peg people</button>
@@ -26,11 +27,12 @@ const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'
           <p>Photos stay on this device. We never see them, and nothing is uploaded. If you’re under 18, ask a parent before you share one, and ask everyone in it too.</p>
           <p class="bn-text" lang="bn">ছবি শুধু তোমার ডিভাইসেই থাকে। আমরা দেখি না, কোথাও পাঠাই না।</p>
         </div>
-        <img src={`${base}stills/strip.webp`} width="720" height="1874" alt="A finished strip: three pictures of peg people in a red painted frame" />
+        <img src={`${base}stills/strip.webp`} width="720" height="1874" alt="A finished strip: three pictures of peg people in a painted rickshaw frame" />
       </div>
 
       <div id="step-booth" class="booth-live" hidden>
         <div class="booth-view">
+          <canvas id="body" width="1100" height="940" aria-hidden="true"></canvas>
           <canvas id="view" width="960" height="720" tabindex="0" role="img" aria-label="Live picture. Arrow keys move the prop you picked."></canvas>
           <p id="count" class="count" aria-live="assertive"></p>
         </div>
@@ -40,16 +42,32 @@ const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'
             <button class="btn" id="leave" type="button">Leave the booth</button>
           </div>
           <p id="booth-status" role="status"></p>
-          <fieldset>
-            <legend>Dress up</legend>
-            {props.map(([id, label]) => <button class="btn" type="button" data-prop={id}>{label}</button>)}
-          </fieldset>
           <div class="prop-tools" id="prop-tools" hidden>
             <button class="btn" id="bigger" type="button">Bigger</button>
             <button class="btn" id="smaller" type="button">Smaller</button>
+            <button class="btn" id="left" type="button">Tilt left</button>
+            <button class="btn" id="right" type="button">Tilt right</button>
             <button class="btn" id="remove" type="button">Remove</button>
           </div>
-          <div id="looks" hidden>
+          <fieldset class="parts">
+            <legend class="sr">What to change</legend>
+            <label class="choice"><input type="radio" name="tab" value="camera" checked /><span>Camera</span></label>
+            <label class="choice"><input type="radio" name="tab" value="props" /><span>Props</span></label>
+            <label class="choice pegs-only"><input type="radio" name="tab" value="backdrop" /><span>Backdrop</span></label>
+            <label class="choice pegs-only"><input type="radio" name="tab" value="team" /><span>Team</span></label>
+          </fieldset>
+          <div data-panel="camera">
+            <fieldset class="pics wide"><legend class="sr">Camera</legend>{cameras.map(([id, n], i) => <label class="pic"><input type="radio" name="camera" value={id} checked={i === 0} /><canvas width="220" height="188" aria-hidden="true"></canvas><span>{n}</span></label>)}</fieldset>
+          </div>
+          <div data-panel="props" hidden>
+            {Object.entries(props).map(([group, list]) => (
+              <fieldset class="pics props"><legend>{group}</legend>{list.map(([id, n]) => <button type="button" data-prop={id} aria-label={n} title={n}><canvas width="150" height="150" aria-hidden="true"></canvas></button>)}</fieldset>
+            ))}
+          </div>
+          <div data-panel="backdrop" hidden>
+            <fieldset class="pics wide"><legend class="sr">Backdrop</legend>{backdrops.map(([id, n], i) => <label class="pic"><input type="radio" name="backdrop" value={id} checked={i === 0} /><canvas width="160" height="120" aria-hidden="true"></canvas><span>{n}</span></label>)}</fieldset>
+          </div>
+          <div data-panel="team" hidden>
             <fieldset>
               <legend>Your team</legend>
               <div id="people"></div>
@@ -64,16 +82,17 @@ const props = [['glasses', 'Glasses'], ['crown', 'Crown'], ['garland', 'Garland'
       </div>
 
       <div id="step-result" class="booth-result" hidden>
-        <canvas id="strip" role="img" aria-label="Your photo strip"></canvas>
+        <canvas id="strip" role="img" aria-label="Your three photos in a painted frame"></canvas>
         <div>
-          <h2 id="result-title" tabindex="-1">Here’s your strip</h2>
+          <h2 id="result-title" tabindex="-1">Here’s your picture</h2>
           <div class="field">
             <label for="booth-district">District</label>
             <select id="booth-district">{districts.map((d, i) => <option value={i} selected={d.name === 'Dhaka'}>{d.name}</option>)}</select>
           </div>
-          <fieldset><legend>Frame</legend>{frames.map(([n, c], i) => <label class="swatch" style={`--c:${c}`}><input type="radio" name="frame" value={c} checked={i === 0} /><span>{n}</span></label>)}</fieldset>
+          <fieldset><legend>Shape</legend>{layouts.map(([id, n], i) => <label class="choice"><input type="radio" name="layout" value={id} checked={i === 0} /><span>{n}</span></label>)}</fieldset>
+          <fieldset class="pics"><legend>Frame</legend>{frames.map(([id, n], i) => <label class="pic"><input type="radio" name="frame" value={id} checked={i === 0} /><canvas width="160" height="160" aria-hidden="true"></canvas><span>{n}</span></label>)}</fieldset>
           <div class="ctas">
-            <button class="btn btn-main" id="save" type="button">Save the strip</button>
+            <button class="btn btn-main" id="save" type="button">Save the picture</button>
             <button class="btn" id="again" type="button">Take it again</button>
             <button class="btn" id="start-over" type="button">Throw it away</button>
           </div>

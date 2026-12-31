@@ -1,14 +1,9 @@
 // A Dhaka cycle rickshaw, modelled from photographs of real ones: a full bicycle in front, a high bench with a sloping
 // tin footboard, bright mudguards, and a tall ribbed hood covered in appliqué, tinsel, marigolds and a painted back.
 import { THREE, C, steel, mesh, box, cyl, ball, ring, tube, group, peg, art, bake, flower, canvasTexture, hairPaint, SKIN, HAIR, clamp, type Vec } from './kit';
+import { DESIGNS, hood, backboard, type Design } from '../rickart';
+export { DESIGNS, type Design };
 
-export interface Scheme { hood: string; petal: string; trim: string }
-export const SCHEMES: Scheme[] = [
-  { hood: C.red, petal: C.pink, trim: C.yolk },
-  { hood: '#1f5fbf', petal: C.red, trim: C.yolk },
-  { hood: C.green, petal: C.orange, trim: C.white },
-  { hood: C.pink, petal: C.orange, trim: C.yolk },
-];
 const R = 0.25, AXLE = -0.46, FRONT = 0.74, BB: Vec = [0.2, 0.23, 0];
 const tin = new THREE.MeshStandardMaterial({ color: '#dfe6e8', roughness: 0.22, metalness: 0.75, side: THREE.DoubleSide });
 const skin = '#b9774a';
@@ -27,48 +22,6 @@ function guard(r: number, w: number, from: number, to: number, mat: THREE.Materi
   g.rotateX(Math.PI / 2);
   return mesh(g, mat);
 }
-/** Flowers, vines and dots, the way hood appliqué is laid out: a big medallion, smaller ones around it. */
-function applique(c: CanvasRenderingContext2D, w: number, h: number, s: Scheme) {
-  c.fillStyle = s.hood;
-  c.fillRect(0, 0, w, h);
-  for (let x = 0; x < 4; x++) for (let y = 0; y < 5; y++) {
-    const cx = ((x + 0.5) * w) / 4, cy = ((y + 0.5) * h) / 5, r = h / 13;
-    c.fillStyle = s.trim;
-    c.beginPath(); c.arc(cx, cy, r * 1.32, 0, 7); c.fill();
-    c.fillStyle = (x + y) % 2 ? C.white : C.teal;
-    c.beginPath(); c.arc(cx, cy, r * 1.14, 0, 7); c.fill();
-    flower(c, cx, cy, r * 1.08, [s.petal, (x + y) % 2 ? C.yolk : C.white, C.yolk]);
-  }
-  c.fillStyle = C.white;
-  for (let x = 1; x < 4; x++) for (let y = 0; y < 26; y++) { c.beginPath(); c.arc((x * w) / 4, (y + 0.5) * (h / 26), 5, 0, 7); c.fill(); }
-}
-/** The painted tin backboard: a village by a river, with a name on it. */
-function backboard(c: CanvasRenderingContext2D, name: string) {
-  const w = 768, h = 480;
-  c.fillStyle = '#ffb43a'; c.fillRect(0, 0, w, h);
-  c.fillStyle = C.red; c.beginPath(); c.arc(384, 214, 74, 0, 7); c.fill();
-  c.fillStyle = '#ff8f57'; for (const [x, y, r] of [[150, 90, 120], [610, 74, 140]]) { c.beginPath(); c.ellipse(x, y, r, 15, 0, 0, 7); c.fill(); }
-  c.fillStyle = C.green; c.beginPath(); c.moveTo(0, 226); c.quadraticCurveTo(180, 180, 330, 232); c.quadraticCurveTo(540, 188, w, 220); c.lineTo(w, 262); c.lineTo(0, 262); c.fill();
-  c.fillStyle = '#2a86c8'; c.fillRect(0, 250, w, 92);
-  c.strokeStyle = C.white; c.lineWidth = 5; for (const [x, y] of [[80, 280], [330, 300], [560, 276], [660, 314]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 64, y); c.stroke(); }
-  // two thatched houses, a palm and a sail boat
-  for (const x of [86, 196]) { c.fillStyle = '#c4722e'; c.fillRect(x, 184, 74, 52); c.fillStyle = C.yolk; c.beginPath(); c.moveTo(x - 20, 190); c.lineTo(x + 37, 136); c.lineTo(x + 94, 190); c.fill(); c.fillStyle = C.ink; c.fillRect(x + 28, 204, 20, 32); }
-  c.strokeStyle = '#7a4320'; c.lineWidth = 12; c.beginPath(); c.moveTo(650, 236); c.quadraticCurveTo(630, 160, 656, 96); c.stroke();
-  c.strokeStyle = '#0a6b46'; c.lineWidth = 15; c.lineCap = 'round';
-  for (const a of [-2.9, -2.2, -1.5, -0.8, -0.1, 0.5, 2.6]) { c.beginPath(); c.moveTo(656, 96); c.quadraticCurveTo(656 + Math.cos(a) * 46, 84 + Math.sin(a) * 40, 656 + Math.cos(a) * 78, 112 + Math.sin(a) * 40); c.stroke(); }
-  c.fillStyle = '#5a2d17'; c.beginPath(); c.moveTo(398, 292); c.quadraticCurveTo(470, 340, 552, 288); c.quadraticCurveTo(474, 312, 398, 292); c.fill();
-  c.fillStyle = C.white; c.beginPath(); c.moveTo(474, 300); c.quadraticCurveTo(540, 260, 482, 196); c.fill();
-  // name band
-  c.fillStyle = C.red; c.fillRect(0, 342, w, 138);
-  c.fillStyle = C.yolk; c.fillRect(0, 336, w, 12);
-  flower(c, 74, 414, 50, [C.pink, C.white, C.yolk]); flower(c, w - 74, 414, 50, [C.pink, C.white, C.yolk]);
-  c.fillStyle = C.white; c.textAlign = 'center'; c.textBaseline = 'middle';
-  let px = 104;
-  do c.font = `800 ${px}px "Anek Bangla Variable", sans-serif`; while (c.measureText(name).width > 500 && (px -= 6) > 40);
-  c.fillText(name, w / 2, 424);
-  c.strokeStyle = C.yolk; c.lineWidth = 22; c.strokeRect(0, 0, w, h);
-}
-
 const BACK = -0.8, RIM = -0.2, FOOT = 0.76, HALF = 0.31;
 /** A point on the hood: u from back to front, v around the arch. It leans forward and its bamboo ribs show. */
 function hoodAt(u: number, v: number): Vec {
@@ -84,9 +37,10 @@ function sheet(nu: number, nv: number, at: (u: number, v: number) => Vec) {
 }
 
 /** Faces +x, wheels on y = 0, about 1.8 long and 1.35 tall. */
-export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = true) {
-  const hoodTex = canvasTexture(1024, 1024, (c) => applique(c, 1024, 1024, scheme));
-  const backTex = canvasTexture(768, 480, (c) => backboard(c, name));
+export function rickshaw(name = 'ঢাকা', scheme: Design = DESIGNS[0], detail = true) {
+  const hoodTex = canvasTexture(1024, 1024, (c) => hood(c, 1024, scheme));
+  const backTex = canvasTexture(768, 480, (c) => backboard(c, name, scheme));
+  const body = new THREE.MeshStandardMaterial({ color: scheme.body, roughness: 0.36 });
   const hoodMat = new THREE.MeshStandardMaterial({ map: hoodTex, roughness: 0.42, side: THREE.DoubleSide });
   const rearMat = new THREE.MeshStandardMaterial({ map: backTex, emissiveMap: backTex, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 0.32 });
   const floral = art(512, 128, (c) => { c.fillStyle = C.white; c.fillRect(0, 0, 512, 128); for (let i = 0; i < 5; i++) flower(c, 52 + i * 102, 64, 44, i % 2 ? [C.red, C.pink, C.yolk] : ['#1f5fbf', C.sky, C.yolk]); }, THREE.DoubleSide);
@@ -101,8 +55,8 @@ export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = tr
   // bicycle
   const fixed = new THREE.Group(), black = C.ink;
   const pipe = (a: Vec, b: Vec, r = 0.013, m: string | THREE.Material = black) => fixed.add(tube(a, b, r, m));
-  pipe(BB, [0.12, 0.62, 0]); pipe(BB, [0.56, 0.55, 0]); pipe([0.13, 0.56, 0], [0.56, 0.64, 0], 0.013, C.red); pipe([0.14, 0.5, 0], [0.56, 0.6, 0], 0.01, C.yolk);
-  pipe([0.55, 0.72, 0], [0.59, 0.52, 0], 0.018, C.red);
+  pipe(BB, [0.12, 0.62, 0]); pipe(BB, [0.56, 0.55, 0]); pipe([0.13, 0.56, 0], [0.56, 0.64, 0], 0.013, body); pipe([0.14, 0.5, 0], [0.56, 0.6, 0], 0.01, C.yolk);
+  pipe([0.55, 0.72, 0], [0.59, 0.52, 0], 0.018, body);
   for (const z of [-0.035, 0.035]) { pipe([0.59, 0.53, z * 0.6], [FRONT, R, z], 0.01, steel); pipe([BB[0], BB[1], z], [AXLE, 0.27, z * 4.5], 0.013, C.green); }
   fixed.add(box(0.17, 0.045, 0.12, C.red, [0.1, 0.65, 0], undefined, 0.022), ring(0.062, 0.008, steel, [BB[0], BB[1], 0.045]));
   pipe([0.54, 0.71, 0], [0.52, 0.8, 0], 0.012, steel);
@@ -121,7 +75,7 @@ export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = tr
   const wing = new THREE.Shape();
   wing.moveTo(-0.78, 0.36); wing.lineTo(-0.02, 0.3); wing.lineTo(-0.02, 0.36); wing.quadraticCurveTo(-0.33, 0.4, -0.36, 0.64); wing.lineTo(-0.34, 0.8); wing.lineTo(-0.79, 0.8); wing.closePath();
   for (const z of [-1, 1]) {
-    fixed.add(mesh(new THREE.ExtrudeGeometry(wing, { depth: 0.014, bevelEnabled: false }), C.red, [0, 0, z * 0.285 - 0.007]));
+    fixed.add(mesh(new THREE.ExtrudeGeometry(wing, { depth: 0.014, bevelEnabled: false }), body, [0, 0, z * 0.285 - 0.007]));
     fixed.add(mesh(new THREE.PlaneGeometry(0.4, 0.2), pleats, [-0.575, 0.69, z * 0.302], [0, z < 0 ? Math.PI : 0, 0]), mesh(new THREE.PlaneGeometry(0.4, 0.085), floral, [-0.575, 0.46, z * 0.302], [0, z < 0 ? Math.PI : 0, 0]));
     const g = guard(R + 0.03, 0.085, 1.95, 4.55, tin); g.position.set(AXLE, R, z * 0.335); fixed.add(g);
   }
@@ -200,9 +154,10 @@ export function rickshaw(name = 'ঢাকা', scheme = SCHEMES[0], detail = tr
     roll(d: number) { for (const w of wheels) w.rotation.z = -d / R; pedal(0.6 - d / R / 2.2); },
     /** t in seconds; lean pushes the hanging parts back when it speeds up. */
     sway(t: number, lean = 0) { swing.forEach(({ g, k }, i) => { g.rotation.z = Math.sin(t * 2.6 + i * 1.7) * 0.07 * k - lean * k; g.rotation.x = Math.sin(t * 1.9 + i) * 0.05 * k; }); },
-    repaint(next: string, s: Scheme) {
-      applique((hoodTex.image as HTMLCanvasElement).getContext('2d')!, 1024, 1024, s);
-      backboard((backTex.image as HTMLCanvasElement).getContext('2d')!, next);
+    repaint(next: string, s: Design) {
+      hood((hoodTex.image as HTMLCanvasElement).getContext('2d')!, 1024, s);
+      body.color.set(s.body);
+      backboard((backTex.image as HTMLCanvasElement).getContext('2d')!, next, s);
       hoodTex.needsUpdate = backTex.needsUpdate = true;
     },
   };

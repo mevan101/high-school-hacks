@@ -1,3 +1,4 @@
+import { DESIGNS, hood, sample } from './rickart';
 import { onTick, crossing, near, topOf, track } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
@@ -61,7 +62,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, font: (px: number)
 function drawSticker() {
   const i = Number(select.value);
   const d = districts[i];
-  const colour = radios.find((r) => r.checked)!.value;
+  const look = DESIGNS[Math.max(0, radios.findIndex((r) => r.checked))];
   const ctx = canvas.getContext('2d')!;
   ctx.reset();
   ctx.textAlign = 'center';
@@ -71,17 +72,31 @@ function drawSticker() {
   ctx.beginPath();
   ctx.roundRect(10, 10, 1060, 1060, 120);
   ctx.fill();
-  ctx.fillStyle = colour;
+  ctx.save();
   ctx.beginPath();
   ctx.roundRect(50, 50, 980, 980, 84);
+  ctx.clip();
+  const cloth = document.createElement('canvas');
+  cloth.width = cloth.height = 1080;
+  hood(cloth.getContext('2d')!, 1080, look);
+  ctx.drawImage(cloth, 0, 0);
+  ctx.restore();
+  // a plain painted panel in the middle keeps the names easy to read
+  ctx.fillStyle = yolk;
+  ctx.beginPath();
+  ctx.roundRect(112, 112, 856, 856, 64);
+  ctx.fill();
+  ctx.fillStyle = look.band;
+  ctx.beginPath();
+  ctx.roundRect(124, 124, 832, 832, 54);
   ctx.fill();
 
   // district shape, scaled to fit
   const [x0, y0, x1, y1] = d.box;
-  const k = Math.min(820 / (x1 - x0), 520 / (y1 - y0));
+  const k = Math.min(700 / (x1 - x0), 430 / (y1 - y0));
   const path = new Path2D(shapes[i].getAttribute('d')!);
   const place = (dx: number, dy: number) => {
-    ctx.setTransform(k, 0, 0, k, 540 - (k * (x0 + x1)) / 2 + dx, 440 - (k * (y0 + y1)) / 2 + dy);
+    ctx.setTransform(k, 0, 0, k, 540 - (k * (x0 + x1)) / 2 + dx, 440 - (k * (y0 + y1)) / 2 + 40 + dy);
   };
   place(0, 20);
   ctx.fillStyle = 'rgb(18 40 43 / 0.45)';
@@ -92,12 +107,12 @@ function drawSticker() {
   ctx.resetTransform();
 
   ctx.fillStyle = paper;
-  fitText(ctx, d.bn, (px) => `800 ${px}px "Anek Bangla Variable"`, 84, 860);
-  ctx.fillText(d.bn, 540, 132 + 20);
-  fitText(ctx, d.name, (px) => `800 ${px}px "Anek Latin Variable"`, 160, 900);
-  ctx.fillText(d.name, 540, 872);
+  fitText(ctx, d.bn, (px) => `800 ${px}px "Anek Bangla Variable"`, 84, 740);
+  ctx.fillText(d.bn, 540, 228);
+  fitText(ctx, d.name, (px) => `800 ${px}px "Anek Latin Variable"`, 132, 750);
+  ctx.fillText(d.name, 540, 840);
   ctx.font = '600 42px "Anek Latin Variable"';
-  ctx.fillText('High School Hacks 2027', 540, 960);
+  ctx.fillText('High School Hacks 2027', 540, 910);
   canvas.setAttribute('aria-label', `Sticker preview for ${d.name}`);
   for (const r of [ride, last]) r?.paint(d.bn, radios.findIndex((b) => b.checked));
 }
@@ -129,7 +144,7 @@ shapes.forEach((s, i) => {
   });
 });
 select.addEventListener('change', () => choose(Number(select.value)));
-radios.forEach((r) => r.addEventListener('change', drawSticker));
+radios.forEach((r, i) => { sample(r.parentElement!.querySelector('canvas')!, DESIGNS[i]); r.addEventListener('change', drawSticker); });
 
 Promise.all([
   document.fonts.load('800 160px "Anek Latin Variable"', 'Dhaka'),

@@ -42,6 +42,10 @@ Plain and specific, the way a student organizer would say it. No "unleash", "emp
 - All 64 districts are in view from the first frame. A board that starts empty looks like missing land.
 - The photo booth never sends, uploads or stores a photo, and the camera is asked for only after a tap and stops when the strip is done or the tab is hidden. Best scores in the game zone stay in the browser. No online scoreboard.
 - Traffic in Rickshaw Rush always leaves a lane open, one step from the last. No crashes, injuries or people as obstacles.
+- Every coding puzzle in `src/data/levels.ts` carries an `answer`, and a test drives it. A new level needs one.
+- Game posters in `public/stills/game-*.webp` are pictures of the real games. Retake them if a game's look changes.
+- Booth camera looks use canvas blend modes, not `ctx.filter`, which Safari lacks.
+- Sounds are synthesized in `src/scripts/sound.ts`, play only after a tap, and can be switched off.
 - Pictures that don't need to move are drawn once from `props.ts` with `scripts/stills.mjs`. Don't add another live canvas for them.
 - `bake()` still models, instance repeats, and check draw calls when you add anything.
 - Never take over native scrolling. Draw only while a scene is on screen and something changed (`onTick` in `src/scripts/scroll.ts`).

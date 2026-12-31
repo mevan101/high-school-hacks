@@ -1,7 +1,7 @@
 // The way home: at the end of the page the rickshaw rides in along the top of the footer, painted the way the visitor
 // left it in the sticker maker. People on the roadside turn to watch and jump as it passes.
 import { THREE, C, SKIN, HAIR, makeStage, mesh, box, person, group, hop, clamp, ease, type Hair } from './kit';
-import { rickshaw, SCHEMES } from './rickshaw';
+import { rickshaw, DESIGNS } from './rickshaw';
 import { onTick, near, wake, crossing } from '../scroll';
 
 // x, depth, height, clothes, hair, hair colour, skin
@@ -14,7 +14,7 @@ const LENGTH = 1.35; // how much bigger than its own size the rickshaw is drawn
 
 export function startLast(canvas: HTMLCanvasElement, name: string, scheme: number) {
   const { renderer, scene, camera, sun, resize, tune, calm } = makeStage(canvas, 18);
-  const model = rickshaw(name, SCHEMES[scheme], false);
+  const model = rickshaw(name, DESIGNS[scheme], false);
   model.root.scale.setScalar(LENGTH);
   // the road is the footer's own colour, so the page's last edge is the thing it rides on
   const road = mesh(new THREE.BoxGeometry(60, 1, 4), new THREE.MeshBasicMaterial({ color: C.ink }), [0, -0.5, 0.55]);
@@ -79,5 +79,5 @@ export function startLast(canvas: HTMLCanvasElement, name: string, scheme: numbe
     return lively || (calm() ? false : 'idle');
   });
 
-  return { paint(next: string, s: number) { model.repaint(next, SCHEMES[s]); wake(); } };
+  return { paint(next: string, s: number) { model.repaint(next, DESIGNS[s]); wake(); } };
 }

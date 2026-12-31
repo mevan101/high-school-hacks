@@ -1,11 +1,11 @@
 // The rickshaw on a turntable, repainted with the visitor's district and colour. Drag it, or press the button.
 import { THREE, C, makeStage, cyl } from './kit';
-import { rickshaw, SCHEMES } from './rickshaw';
+import { rickshaw, DESIGNS } from './rickshaw';
 import { onTick, near, wake } from '../scroll';
 
 export function startRide(canvas: HTMLCanvasElement, name: string, scheme: number) {
   const { renderer, scene, camera, sun, resize, tune, calm } = makeStage(canvas, 26);
-  const model = rickshaw(name, SCHEMES[scheme]), table = new THREE.Group();
+  const model = rickshaw(name, DESIGNS[scheme]), table = new THREE.Group();
   table.add(model.root, cyl(1.02, 1.02, 0.08, C.white, [0, -0.045, 0], undefined, 72), cyl(1.06, 1.06, 0.05, C.red, [0, -0.1, 0], undefined, 72));
   scene.add(table);
   camera.position.set(0, 1.75, 4.95);
@@ -47,7 +47,7 @@ export function startRide(canvas: HTMLCanvasElement, name: string, scheme: numbe
   return {
     /** Repaints it and swings the painted backboard, where the name is, to the front. */
     paint(next: string, s: number) {
-      model.repaint(next, SCHEMES[s]);
+      model.repaint(next, DESIGNS[s]);
       const back = Math.PI / 2 - 0.45, turn = Math.PI * 2;
       goal = back + turn * Math.ceil((angle - back) / turn);
       dirty = true;

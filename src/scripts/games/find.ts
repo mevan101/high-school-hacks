@@ -1,0 +1,88 @@
+// Find the district: ten names, two tries each, only the first try scores.
+import { $, best, districts, type Game } from './kit';
+import { sound } from '../sound';
+
+export async function init(): Promise<Game> {
+  const map = $<SVGSVGElement>('#find-map'), paths = [...map.querySelectorAll<SVGPathElement>('path')], ask = $('#find-ask'), note = $('#find-note'), go = $<HTMLButtonElement>('#find-go');
+  const ROUNDS = 10;
+  // on a phone the smallest districts are too small to tap fairly, so they are never the question
+  const fair = districts.map((_, i) => i).filter((i) => { const [a, b, c, d] = districts[i].box; return Math.min(c - a, d - b) > 46; });
+  let queue: number[] = [], round = 0, right = 0, tries = 0, on = false;
+  const showBest = () => { const b = best.get('find'); $('#find-best').textContent = b === null ? '' : `Your best: ${b} out of ${ROUNDS}`; };
+  showBest();
+  const question = () => {
+    const d = districts[queue[round]], bn = document.createElement('span');
+    bn.lang = 'bn';
+    bn.textContent = d.bn;
+    ask.replaceChildren(`${d.name} `, bn);
+    $('#find-round').textContent = `${round + 1} of ${ROUNDS}`;
+    tries = 0;
+  };
+  const next = () => {
+    round++;
+    if (round < ROUNDS) return question();
+    on = false;
+    const record = right > (best.get('find') ?? -1);
+    if (record) best.set('find', right);
+    showBest();
+    ask.textContent = `${right} out of ${ROUNDS}`;
+    $('#find-round').textContent = '';
+    note.textContent = right === ROUNDS ? 'Every single one. You could drive a rickshaw anywhere.' : right > 6 ? 'You know your way around.' : 'The map changes nothing between games, so try again.';
+    go.textContent = 'Play again';
+    go.hidden = false;
+    go.focus({ preventScroll: true });
+  };
+  go.addEventListener('click', () => {
+    queue = [...fair].sort(() => Math.random() - 0.5).slice(0, ROUNDS);
+    round = right = 0;
+    on = true;
+    go.hidden = true;
+    note.textContent = 'Tap it on the map. You get two tries.';
+    for (const p of paths) p.classList.remove('found', 'missed');
+    question();
+    map.scrollIntoView({ block: 'nearest' });
+  });
+  const guess = (i: number) => {
+    if (!on) return;
+    const want = queue[round];
+    if (i === want) {
+      sound.good();
+      paths[i].classList.add('found');
+      if (tries === 0) right++;
+      note.textContent = tries === 0 ? `Yes, that’s ${districts[i].name}.` : `Got it. ${districts[i].name} counts only on the first try.`;
+      return next();
+    }
+    tries++;
+    sound.bad();
+    if (tries < 2) { note.textContent = `That’s ${districts[i].name}. One more try.`; return; }
+    paths[want].classList.add('missed');
+    note.textContent = `That’s ${districts[i].name}. ${districts[want].name} is the one that just turned yellow.`;
+    next();
+  };
+  map.addEventListener('click', (e) => {
+    const hit = paths.indexOf(e.target as SVGPathElement);
+    if (!on || (hit < 0 && e.detail === 0)) return;
+    // a fingertip is wider than some districts: a tap that lands just beside the right one counts
+    const want = paths[queue[round]], m = map.getScreenCTM()!.inverse();
+    const close = hit !== queue[round] && matchMedia('(pointer: coarse)').matches && Array.from({ length: 8 }, (_, k) => new DOMPoint(e.clientX + Math.cos(k * 0.785) * 11, e.clientY + Math.sin(k * 0.785) * 11).matrixTransform(m)).some((p) => want.isPointInFill(p));
+    if (close) guess(queue[round]); else if (hit >= 0) guess(hit);
+  });
+  const middle = districts.map(({ box: [a, b, c, d] }) => [(a + c) / 2, (b + d) / 2]);
+  let at = districts.findIndex((d) => d.name === 'Dhaka');
+  map.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return guess(at); }
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    let to = at, score = Infinity;
+    middle.forEach(([x, y], i) => {
+      const dx = x - middle[at][0], dy = y - middle[at][1], ahead = dx * dir[0] + dy * dir[1], off = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+      if (i !== at && ahead > 0 && ahead + off * 2 < score) { score = ahead + off * 2; to = i; }
+    });
+    paths[at].tabIndex = -1;
+    at = to;
+    paths[at].tabIndex = 0;
+    paths[at].focus();
+  });
+  return { stop() {} };
+}

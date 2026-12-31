@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import { DESIGNS } from '../scripts/rickart';
 import districts from '../data/districts.json';
 import { divisions, events, safeguarding, tiers, faq } from '../data/content';
 import { links, email } from '../site.config';
@@ -125,7 +126,7 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
           <div class="maker-head">
             <h2>Paint your district’s rickshaw</h2>
             <p class="bn" lang="bn">তোমার জেলা কোনটা?</p>
-            <p>Pick a district and a colour, then send the sticker to your group chat. Nothing you choose leaves your browser.</p>
+            <p>Pick a district and one of eight rickshaws, then send the sticker to your group chat. Nothing you choose leaves your browser.</p>
           </div>
           <div class="maker-form">
             <div class="field">
@@ -133,9 +134,9 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
               <select id="district">{districts.map((d, i) => <option value={i} selected={d.name === 'Dhaka'}>{d.name}</option>)}</select>
             </div>
             <fieldset>
-              <legend>Colour</legend>
-              {[['Red', '#cf2b14'], ['Blue', '#1f5fbf'], ['Green', '#075c43'], ['Pink', '#d3186a']].map(([n, c], i) => (
-                <label class="swatch" style={`--c:${c}`}><input type="radio" name="colour" value={c} checked={i === 0} /><span>{n}</span></label>
+              <legend>Rickshaw</legend>
+              {DESIGNS.map((d, i) => (
+                <label class="design"><input type="radio" name="colour" value={d.id} checked={i === 0} /><canvas width="176" height="154" aria-hidden="true"></canvas><span>{d.name}</span></label>
               ))}
             </fieldset>
             <button class="btn btn-main" id="download" type="button">Download sticker</button>

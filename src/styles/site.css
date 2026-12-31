@@ -200,6 +200,15 @@ select { width: 100%; max-width: 340px; height: 54px; padding: 2px 18px 0; borde
 .swatch input { appearance: none; width: 32px; height: 32px; margin: 0; background: var(--c); border: 3px solid var(--white); border-radius: 50%; cursor: pointer; }
 .swatch input:checked { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 50%; }
 
+.maker fieldset:has(.design) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; max-width: 460px; }
+.maker-form { container-type: inline-size; }
+@container (max-width: 330px) { .maker fieldset:has(.design) { gap: 10px; } .design span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .design canvas { margin: 0; } }
+.design { cursor: pointer; font-weight: 600; line-height: 1.15; }
+.design input { position: absolute; opacity: 0; }
+.design canvas { display: block; width: 100%; height: auto; margin-bottom: 6px; border-radius: 14px; }
+.design :checked + canvas { outline: 4px solid var(--ink); outline-offset: 2px; }
+.design :focus-visible + canvas { outline: 4px dashed var(--ink); outline-offset: 5px; }
+
 /* Crew */
 .crew { background: var(--coral); padding-top: clamp(64px, 7vw, 110px); overflow: clip; }
 .crew h2 { font-size: clamp(3.5rem, 11vw, 11.5rem); max-width: 12ch; line-height: 0.88; }

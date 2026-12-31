@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { levels } from '../src/data/levels';
 
 test('division tabs switch panels', async ({ page }) => {
   await page.goto('./');
@@ -275,7 +276,7 @@ test('the fair opens the game zone and the photo booth', async ({ page }) => {
 });
 
 test('find the district: ten right answers score ten', async ({ page }) => {
-  await page.goto('./play/');
+  await page.goto('./play/#find');
   await page.locator('#find-go').click();
   for (let i = 1; i <= 10; i++) {
     await expect(page.locator('#find-round')).toHaveText(`${i} of 10`);
@@ -289,7 +290,7 @@ test('find the district: ten right answers score ten', async ({ page }) => {
 });
 
 test('the clock says how far off you were', async ({ page }) => {
-  await page.goto('./play/');
+  await page.goto('./play/#clock');
   await page.locator('#clock-go').click();
   await expect(page.locator('#clock-digits')).toHaveText('?.??', { timeout: 4000 });
   await page.locator('#clock-go').press('Enter');
@@ -297,7 +298,8 @@ test('the clock says how far off you were', async ({ page }) => {
 });
 
 test('rickshaw rush starts, pauses and ends', async ({ page }) => {
-  await page.goto('./play/');
+  test.setTimeout(75000); // slow frames slow the game down too
+  await page.goto('./play/#rush');
   test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
   await page.locator('#rush-play').click();
   await expect(page.locator('#rush-cover')).toBeHidden();
@@ -306,14 +308,17 @@ test('rickshaw rush starts, pauses and ends', async ({ page }) => {
   await expect(page.locator('#rush-say')).toHaveText('Paused.');
   await page.locator('#rush-play').click();
   // nobody steers, so the traffic wins
-  await expect(page.locator('#rush-play')).toHaveText('Play again', { timeout: 40000 });
+  await expect(page.locator('#rush-play')).toHaveText('Play again', { timeout: 60000 });
   await expect(page.locator('#rush-bumps')).toHaveText('0');
 });
 
-test('without 3D the game zone still has two games', async ({ page }) => {
+test('without 3D the flat games still work', async ({ page }) => {
   await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (get as Function).call(this, kind, ...rest); } as typeof get; });
-  await page.goto('./play/');
+  await page.goto('./play/#rush');
   await expect(page.locator('#rush-say')).toContainText('needs 3D graphics');
+  await page.goto('./play/#drive');
+  await expect(page.locator('#drive-say')).toContainText('needs 3D graphics');
+  await page.goto('./play/#find');
   await page.locator('#find-go').click();
   await expect(page.locator('#find-round')).toHaveText('1 of 10');
 });
@@ -338,7 +343,8 @@ test('the booth asks for the camera only after a tap, turns it off, and sends no
   const sent: string[] = [];
   page.on('request', (r) => { if (r.method() !== 'GET' || !/^(https?:\/\/(127\.0\.0\.1|localhost)|blob:|data:)/.test(r.url())) sent.push(r.url()); });
   await page.locator('#use-camera').click();
-  await page.locator('[data-prop=glasses]').click();
+  await page.locator('.parts label', { hasText: 'Props' }).click();
+  await page.locator('[data-prop=round]').click();
   await page.locator('#snap').click();
   await expect(page.locator('#step-result')).toBeVisible({ timeout: 30000 });
   expect(await page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every((t) => t.readyState === 'ended'))).toBe(true);
@@ -355,4 +361,145 @@ test('saying no to the camera still leaves a way in', async ({ page }) => {
   await page.locator('#use-camera').click();
   await expect(page.locator('#start-status')).toContainText('The camera stayed off');
   await expect(page.locator('#use-pegs')).toBeVisible();
+});
+
+test('the game zone opens one game at a time and the back button returns', async ({ page }) => {
+  test.setTimeout(60000);
+  let loads = 0;
+  page.on('load', () => { loads++; });
+  await page.goto('./play/');
+  await expect(page.locator('.posters a')).toHaveCount(6);
+  for (const id of ['rush', 'carrom', 'drive', 'fuchka', 'find', 'clock']) {
+    await page.locator(`.posters a[href="#${id}"]`).click();
+    expect(loads, 'the page never reloads by itself').toBe(1);
+    // a machine without a graphics chip freezes for seconds while a 3D game starts
+    await expect(page.locator(`#game-${id} h2`)).toBeFocused({ timeout: 20000 });
+    await expect(page.locator('.game:visible')).toHaveCount(1);
+    await expect(page.locator('#hall')).toBeHidden();
+    await page.goBack();
+    await expect(page.locator('#hall')).toBeVisible();
+  }
+});
+
+test('a tap while a game is still loading is not lost', async ({ page }) => {
+  await page.route(/games\/find|find\.[\w-]+\.js/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.goto('./play/#find');
+  await expect(page.locator('#find-go')).toBeVisible();
+  expect(await page.locator('#find-go').evaluate((b) => !!b.closest('[inert]'))).toBe(true);
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-round')).toHaveText('1 of 10');
+});
+
+test('leaving a game before it has loaded does not start it, and coming back does', async ({ page }) => {
+  await page.route(/find\.[\w-]+\.js/, async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+  await page.goto('./play/#find');
+  await page.locator('#game-find .all a').click();
+  await expect(page.locator('#hall')).toBeVisible();
+  await page.waitForTimeout(1200);
+  expect(await page.locator('#find-go').evaluate((b) => !!b.closest('[inert]'))).toBe(true);
+  await page.locator('.posters a[href="#find"]').click();
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-round')).toHaveText('1 of 10');
+});
+
+test('every puzzle can be solved with the steps it gives', () => {
+  for (const [n, l] of levels.entries()) {
+    const [main, trick] = l.answer, waiting = new Set<string>();
+    let x = 0, y = 0, dir = 0, won = false;
+    l.grid.forEach((row, j) => [...row].forEach((c, i) => { if (c === '>') [x, y] = [i, j]; if (c === 's') waiting.add(`${i},${j}`); }));
+    expect(new Set(l.grid.map((r) => r.length)).size, `puzzle ${n + 1} is a rectangle`).toBe(1);
+    expect(main.length, `puzzle ${n + 1} program fits`).toBeLessThanOrEqual(l.main);
+    expect(trick.length, `puzzle ${n + 1} trick fits`).toBeLessThanOrEqual(l.trick);
+    const stack = [...main].reverse();
+    for (let k = 0; stack.length && k < 120 && !won; k++) {
+      const s = stack.pop()!;
+      if (s === 'T') { stack.push(...[...trick].reverse()); continue; }
+      if (s !== 'F') { dir = (dir + (s === 'R' ? 1 : 3)) % 4; continue; }
+      x += [1, 0, -1, 0][dir]; y += [0, 1, 0, -1][dir];
+      expect(l.grid[y]?.[x] ?? '#', `puzzle ${n + 1} stays on the road`).not.toBe('#');
+      waiting.delete(`${x},${y}`);
+      won = l.grid[y][x] === 'H' && !waiting.size;
+    }
+    expect(won, `puzzle ${n + 1} is solved`).toBe(true);
+  }
+});
+
+test('the first puzzle: a wrong program says why, a right one opens the next', async ({ page }) => {
+  await page.goto('./play/#drive');
+  test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
+  await page.locator('[data-add=L]').click({ timeout: 20000 });
+  await page.locator('[data-add=F]').click();
+  await page.locator('#drive-go').click();
+  await expect(page.locator('#drive-say')).toContainText('no road there', { timeout: 20000 });
+  await page.locator('#drive-clear').click();
+  for (let i = 0; i < 3; i++) await page.locator('[data-add=F]').click();
+  await page.locator('#drive-go').click();
+  await expect(page.locator('#drive-say')).toContainText('Everyone’s at school', { timeout: 20000 });
+  await page.locator('#drive-next').click();
+  await expect(page.locator('[data-level="1"]')).toHaveAttribute('aria-current', 'true');
+});
+
+test('carrom: two people take turns with the keyboard', async ({ page }) => {
+  await page.goto('./play/#carrom');
+  await page.locator('.modes label', { hasText: 'A friend here' }).click();
+  await expect(page.locator('#carrom-a')).toHaveClass(/on/);
+  await page.locator('#carrom-slide').fill('-1');
+  await page.locator('#carrom-board').focus();
+  // straight up the side at low power: nothing is there to pot
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#carrom-say')).toContainText('Player 2’s turn', { timeout: 20000 });
+  await expect(page.locator('#carrom-b')).toHaveClass(/on/);
+});
+
+test('carrom: the computer takes its shot', async ({ page }) => {
+  await page.goto('./play/#carrom');
+  await page.locator('#carrom-slide').fill('-1');
+  await page.locator('#carrom-board').focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#carrom-say')).toContainText('The computer is aiming', { timeout: 20000 });
+  await expect(page.locator('#carrom-say')).toContainText(/Your turn|goes again|coin comes back/, { timeout: 25000 });
+});
+
+test('the fuchka stall serves a customer, and a wrong filling costs time', async ({ page }) => {
+  await page.goto('./play/#fuchka');
+  await page.locator('#fuchka-go').click();
+  await page.waitForTimeout(200);
+  await page.locator('[data-item=Tok]').click();
+  await expect(page.locator('#fuchka-say')).toContainText('Not tok yet');
+  for (let left = await page.locator('#fuchka-order li').count(); left > 0; left--) {
+    const next = await page.locator('#fuchka-order li:not(.done)').first().textContent();
+    await page.locator(`[data-item="${next}"]`).click();
+  }
+  await expect(page.locator('#fuchka-plates')).toHaveText('1');
+});
+
+test('the booth changes camera, frame and shape', async ({ page }) => {
+  await page.goto('./booth/');
+  test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
+  await page.locator('#use-pegs').click();
+  await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
+  const look = (s: string) => page.locator(s).evaluate((c: HTMLCanvasElement) => c.toDataURL().length);
+  const before = await look('#body');
+  await page.locator('.pic', { hasText: 'Old studio' }).click();
+  expect(await look('#body')).not.toBe(before);
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 40000 });
+  const size = () => page.locator('#strip').evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
+  expect(await size()).toEqual([720, 1874]);
+  await page.locator('#step-result .choice', { hasText: 'Square' }).click();
+  expect(await size()).toEqual([1440, 1440]);
+  const red = await look('#strip');
+  await page.locator('.pic', { hasText: 'Kantha stitch' }).click();
+  expect(await look('#strip')).not.toBe(red);
+});
+
+test('every rickshaw design repaints the sticker', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await expect(page.locator('.design')).toHaveCount(8);
+  const seen = new Set<string>();
+  for (const d of await page.locator('.design').all()) { await d.click(); seen.add(await page.locator('#sticker-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL())); }
+  expect(seen.size).toBe(8);
 });
