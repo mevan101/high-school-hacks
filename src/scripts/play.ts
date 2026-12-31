@@ -1,5 +1,7 @@
 // The arcade: a wall of games, one open at a time. Each game's code loads when it is first opened.
 // Best scores stay in this browser; nothing is sent anywhere.
+// Sections are called game-rush and so on, not rush: when a link's # names a real element, the browser jumps to it
+// and can take keyboard focus off the heading.
 import { $, $$, type Game } from './games/kit';
 import { isMuted, setMuted, sound } from './sound';
 
@@ -16,13 +18,21 @@ function open(id: string, focus: boolean) {
   void running[was]?.then((g) => g.stop());
   now = id;
   $('#hall').hidden = !!id;
-  for (const s of $$('.game')) s.hidden = s.id !== id;
+  for (const s of $$('.game')) s.hidden = s.id !== `game-${id}`;
   scrollTo({ top: 0, behavior: 'instant' });
   if (!id) { document.title = title; if (focus) $(`#hall a[href="#${was}"]`)?.focus({ preventScroll: true }); return; }
-  const heading = $(`#${id} h2`);
+  const heading = $(`#game-${id} h2`);
   document.title = `${heading.textContent} | ${title}`;
   if (focus) heading.focus({ preventScroll: true });
-  running[id] ??= load[id]().then((m) => m.init());
+  if (id in running) return;
+  // until a game has loaded its buttons can't be pressed, so no tap is silently lost
+  const parts = [...heading.closest('.wrap')!.children].filter((el) => !el.contains(heading)) as HTMLElement[];
+  for (const el of parts) el.inert = true;
+  running[id] = load[id]().then((m) => m.init());
+  running[id].then(() => { for (const el of parts) el.inert = false; }, () => {
+    delete running[id];
+    $(`#game-${id} [role=status]`).textContent = 'This game didn’t load. Check your connection and refresh the page.';
+  });
 }
 const fromHash = () => { const id = location.hash.slice(1); return id in load ? id : ''; };
 addEventListener('hashchange', () => open(fromHash(), true));

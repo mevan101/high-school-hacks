@@ -367,12 +367,21 @@ test('the game zone opens one game at a time and the back button returns', async
   await expect(page.locator('.posters a')).toHaveCount(6);
   for (const id of ['rush', 'carrom', 'drive', 'fuchka', 'find', 'clock']) {
     await page.locator(`.posters a[href="#${id}"]`).click();
-    await expect(page.locator(`#${id} h2`)).toBeFocused();
+    await expect(page.locator(`#game-${id} h2`)).toBeFocused();
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
     await page.goBack();
     await expect(page.locator('#hall')).toBeVisible();
   }
+});
+
+test('a tap while a game is still loading is not lost', async ({ page }) => {
+  await page.route(/games\/find|find\.[\w-]+\.js/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.goto('./play/#find');
+  await expect(page.locator('#find-go')).toBeVisible();
+  expect(await page.locator('#find-go').evaluate((b) => !!b.closest('[inert]'))).toBe(true);
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-round')).toHaveText('1 of 10');
 });
 
 test('every puzzle can be solved with the steps it gives', () => {
