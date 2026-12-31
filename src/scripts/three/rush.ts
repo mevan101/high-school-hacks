@@ -1,12 +1,17 @@
-// Rickshaw Rush: three lanes, students to pick up, traffic to miss. The road runs along x and comes toward the rickshaw.
+// Rickshaw Rush: three lanes, students and marigolds to pick up, traffic to steer around, barriers to hop, and a bell that
+// clears the way. The road runs along x and comes toward the rickshaw.
 import { THREE, C, SKIN, HAIR, makeStage, mesh, box, cyl, ball, ring, tube, group, person, bake, hop, clamp, canvasTexture, art, type Hair } from './kit';
-import { rickshaw } from './rickshaw';
+import { rickshaw, DESIGNS } from './rickshaw';
 
-export interface Run { students: number; districts: number; bumps: number }
+/** bell runs 0 to 1; at 1 it can be rung. */
+export interface Run { points: number; students: number; flowers: number; districts: number; bumps: number; bell: number }
+export type News = 'student' | 'flower' | 'bump' | 'district' | 'jump' | 'bell' | 'start';
 type Kind = 'student' | 'traffic';
-interface Thing { g: THREE.Object3D; kind: Kind; lane: number; x: number; live: boolean; taken: number; size: number; length: number }
+interface Thing { g: THREE.Object3D; kind: Kind; lane: number; x: number; live: boolean; taken: number; size: number; length: number; low: boolean; aside: number }
 
-const LANE = 1.3, FAR = 58, BEHIND = -7, HALF = Math.PI / 2, BUMPS = 3;
+const LANE = 1.3, FAR = 58, BEHIND = -7, HALF = Math.PI / 2, BUMPS = 3, BELL = 18;
+// how high and how long a hop is: up and down again in 0.72 s
+const LIFT = 5.4, FALL = 15;
 
 /** A Dhaka CNG: green sheet-metal body, canvas roof, grille doors, one wheel in front and two behind. */
 function cng() {
@@ -40,9 +45,10 @@ function cart() {
   return bake(g);
 }
 
-export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { change(r: Run): void; end(r: Run): void }) {
+export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { change(r: Run, why: News): void; end(r: Run): void }) {
   const { renderer, scene, camera, sun, resize, tune } = makeStage(canvas, 42);
-  const rick = rickshaw(names[0]);
+  let look = DESIGNS[0];
+  const rick = rickshaw(names[0], look, false);
   scene.add(rick.root);
 
   // ground
@@ -74,9 +80,14 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
 
   // everything on the road comes from a small pool
   const looks: [string, Hair, string, string][] = [[C.pink, 'scarf', C.yolk, SKIN[1]], [C.yolk, 'short', HAIR[0], SKIN[2]], [C.white, 'bun', HAIR[1], SKIN[0]], [C.orange, 'cap', C.pink, SKIN[1]], [C.sky, 'bob', HAIR[2], SKIN[2]], [C.pink, 'short', HAIR[1], SKIN[3]], [C.yolk, 'scarf', C.red, SKIN[0]], [C.white, 'cap', C.red, SKIN[2]]];
-  const pool: Thing[] = looks.map(([a, b, c, d]) => ({ g: group(person(a, b, c, d).root), kind: 'student', lane: 0, x: 0, live: false, taken: -1, size: 0.95, length: 0.55 }));
-  for (const make of [cng, barrier, cart]) { const one = make(); for (let i = 0; i < 5; i++) pool.push({ g: i ? one.clone() : one, kind: 'traffic', lane: 0, x: 0, live: false, taken: -1, size: make === cng ? 1.12 : 1, length: make === barrier ? 0.35 : 0.8 }); }
+  const pool: Thing[] = looks.map(([a, b, c, d]) => ({ g: group(person(a, b, c, d).root), kind: 'student', lane: 0, x: 0, live: false, taken: -1, size: 0.95, length: 0.55, low: false, aside: -1 }));
+  for (const make of [cng, barrier, cart]) { const one = make(); for (let i = 0; i < 5; i++) pool.push({ g: i ? one.clone() : one, kind: 'traffic', lane: 0, x: 0, live: false, taken: -1, size: make === cng ? 1.12 : 1, length: make === barrier ? 0.35 : 0.8, low: make === barrier, aside: -1 }); }
   for (const t of pool) { t.g.visible = false; scene.add(t.g); }
+
+  // marigolds: a trail that shows the open lane, and arcs over barriers for anyone who hops
+  const blooms: { x: number; lane: number; y: number }[] = [];
+  const petals = new THREE.InstancedMesh(new THREE.TorusGeometry(0.13, 0.085, 6, 9), new THREE.MeshStandardMaterial({ color: C.orange, roughness: 0.6 }), 90), hearts = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.095, 1), new THREE.MeshStandardMaterial({ color: C.yolk, roughness: 0.6 }), 90);
+  for (const m of [petals, hearts]) { m.frustumCulled = false; m.castShadow = true; scene.add(m); }
 
   const s = sun.shadow.camera;
   s.left = -7; s.right = 7; s.top = 12; s.bottom = -6; s.near = 1; s.far = 40;
@@ -84,9 +95,11 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
   sun.position.set(-5, 13, -6);
   sun.target.position.set(4, 0, 0);
 
-  let run: Run = { students: 0, districts: 0, bumps: BUMPS };
+  const fresh = (): Run => ({ points: 0, students: 0, flowers: 0, districts: 0, bumps: BUMPS, bell: 0 });
+  let run = fresh();
   let state: 'ready' | 'playing' | 'paused' | 'over' = 'ready', frame = 0, last = 0, clock = 0;
-  let lane = 1, z = 0, gone = 0, speed = 0, safe = 0, open = 1, nextRow = 0, gateX = 40, hurt = -9, route: string[] = [];
+  let lane = 1, z = 0, gone = 0, speed = 0, safe = 0, open = 1, nextRow = 0, gateX = 40, hurt = -9, route: string[] = [], y = 0, vy = 0, light = 0;
+  const day = new THREE.Color('#fff1d8'), dusk = new THREE.Color('#ffb070'), night = new THREE.Color('#a9c4ff');
 
   function lay() {
     for (let i = 0; i < dashes.count; i++) dashes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(BEHIND + (((i >> 1) * 2.6 - gone) % 62.4 + 62.4) % 62.4, 0.008, (i % 2 ? 0.5 : -0.5) * LANE));
@@ -105,32 +118,48 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
   function put(kind: Kind, at: number, x: number) {
     const free = pool.filter((t) => !t.live && t.kind === kind);
     const t = free[Math.floor(Math.random() * free.length)];
-    if (t) { t.live = true; t.taken = -1; t.lane = at; t.x = x; t.g.visible = true; }
+    if (t?.low && Math.random() < 0.6) for (let i = 0; i < 5; i++) blooms.push({ x: x + (i - 2) * 0.95, lane: at, y: 0.55 + Math.sin(((i + 0.5) / 5) * Math.PI) * 0.75 });
+    if (t) { t.live = true; t.taken = -1; t.aside = -1; t.lane = at; t.x = x; t.g.visible = true; }
   }
   /** One row of traffic. The open lane is never more than one step from the last one, so there is always a way through. */
   function row(x: number) {
+    const before = open;
     open = clamp(open + Math.floor(Math.random() * 3) - 1, 0, 2);
     const others = [0, 1, 2].filter((l) => l !== open), hard = gone > 70 && Math.random() < 0.5;
     if (hard) others.forEach((l) => put('traffic', l, x)); else put('traffic', others[Math.floor(Math.random() * 2)], x);
-    if (Math.random() < 0.8) put('student', open, x + (Math.random() < 0.5 ? 0 : 3.4));
+    if (Math.random() < 0.6) put('student', open, x + (Math.random() < 0.5 ? 0 : 3.4));
+    else for (let i = 0; i < 5; i++) if (blooms.length < 85) blooms.push({ x: x - 3 + i * 1.15, lane: i || before === open ? open : (open + before) / 2, y: 0.42 });
     nextRow = x + Math.max(7.5, 10.5 - gone / 250) + speed * 0.12;
   }
   function draw() {
     const t = clock, j = clamp((t - hurt) / 0.9), wobble = j < 1 ? Math.sin(j * 22) * (1 - j) : 0;
-    rick.root.position.set(0, Math.abs(Math.sin(gone * 2.2)) * 0.02, z);
-    rick.root.rotation.set(wobble * 0.22, clamp((z - (lane - 1) * LANE) * 0.34, -0.4, 0.4), 0);
+    rick.root.position.set(0, y + (y ? 0 : Math.abs(Math.sin(gone * 2.2)) * 0.02), z);
+    rick.root.rotation.set(wobble * 0.22, clamp((z - (lane - 1) * LANE) * 0.34, -0.4, 0.4), clamp(vy * 0.035, -0.16, 0.2));
     rick.roll(gone);
     rick.sway(t, clamp(speed * 0.02, 0, 0.3));
     for (const p of pool) if (p.live) {
-      const near = clamp((FAR - p.x) / 6, 0.001), side = (p.lane - 1) * LANE;
+      const near = clamp((FAR - p.x) / 6, 0.001), out = p.aside < 0 ? 0 : clamp((t - p.aside) / 0.5), side = (p.lane - 1) * LANE + (p.lane < 1 || (p.lane === 1 && p.x % 2 < 1) ? -1 : 1) * out * out * 3.6;
       if (p.taken >= 0) { const k = clamp((t - p.taken) / 0.38); p.g.position.set(-0.45 * k, Math.sin(k * Math.PI) * 1.1 + 0.5 * k, side + (z - side) * k); p.g.scale.setScalar(p.size * (1 - 0.75 * k)); if (k >= 1) { p.live = p.g.visible = false; } }
       else { const h = p.kind === 'student' ? hop(((t + p.lane) % 1.1) / 0.8) : { y: 0, squash: 1 }; p.g.position.set(p.x, h.y * 0.7, side); p.g.rotation.y = p.kind === 'student' ? Math.PI : 0; p.g.scale.setScalar(p.size * near); }
     }
+    petals.count = hearts.count = Math.min(90, blooms.length);
+    blooms.slice(0, 90).forEach((b, i) => {
+      o.position.set(b.x, b.y + Math.sin(t * 4 + b.x) * 0.05, (b.lane - 1) * LANE); o.rotation.set(0, HALF + Math.sin(t * 2.5 + b.x * 0.6) * 0.7, 0); o.scale.setScalar(clamp((FAR - b.x) / 6, 0.001)); o.updateMatrix();
+      petals.setMatrixAt(i, o.matrix); hearts.setMatrixAt(i, o.matrix);
+    });
+    petals.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
+    // afternoon, sunset and evening, one district each
+    const want = [0, 1, 2, 1][run.districts % 4];
+    light += (want - light) * 0.02;
+    if (light <= 1) sun.color.lerpColors(day, dusk, clamp(light)); else sun.color.lerpColors(dusk, night, clamp(light - 1));
+    sun.intensity = 1.75 - light * 0.35;
+    scene.environmentIntensity = 0.5 - light * 0.09;
     gate.position.x = gateX;
     gate.visible = gateX < FAR;
     gate.scale.y = clamp((FAR - gateX) / 8, 0.001);
     const tall = camera.aspect < 1;
-    camera.position.set(tall ? -5.4 : -4.3, tall ? 4.1 : 3.0, z * 0.45);
+    const shake = j < 0.4 ? Math.sin(j * 90) * 0.07 * (1 - j / 0.4) : 0;
+    camera.position.set(tall ? -5.4 : -4.3, (tall ? 4.1 : 3.0) + y * 0.25 + shake, z * 0.45);
     camera.lookAt(tall ? 2.6 : 3.4, 0.35, z * 0.3);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
@@ -148,14 +177,21 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
     const by = speed * dt;
     gone += by;
     z += ((lane - 1) * LANE - z) * (1 - Math.exp(-dt * 13));
+    if (y > 0 || vy > 0) { y += vy * dt; vy -= FALL * dt; if (y <= 0) y = vy = 0; }
+    for (let i = blooms.length - 1; i >= 0; i--) {
+      const b = blooms[i];
+      b.x -= by;
+      if (Math.abs(b.x - 0.2) < 0.75 && Math.abs((b.lane - 1) * LANE - z) < 0.7 && Math.abs(b.y - 0.45 - y) < 0.62) { blooms.splice(i, 1); run.flowers++; run.points++; run.bell = Math.min(1, run.bell + 1 / BELL); tell.change({ ...run }, 'flower'); }
+      else if (b.x < -4) blooms.splice(i, 1);
+    }
     for (const p of pool) if (p.live && p.taken < 0) {
       const was = p.x;
       p.x -= by;
-      const reach = p.length + (p.kind === 'student' ? 0.7 : 0.55), hit = p.x < reach && was > -reach && Math.abs((p.lane - 1) * LANE - z) < 0.72;
-      if (hit && p.kind === 'student') { p.taken = clock; run.students++; tell.change({ ...run }); }
+      const reach = p.length + (p.kind === 'student' ? 0.7 : 0.55), hit = p.x < reach && was > -reach && !(p.aside > 0) && !(p.low && y > 0.42) && Math.abs((p.lane - 1) * LANE - z) < 0.72;
+      if (hit && p.kind === 'student') { p.taken = clock; run.students++; run.points += 10; tell.change({ ...run }, 'student'); }
       else if (hit && clock > safe) {
-        hurt = clock; safe = clock + 1.5; speed *= 0.35; run.bumps--;
-        tell.change({ ...run });
+        hurt = clock; safe = clock + 1.5; speed *= 0.35; p.aside = clock + 0.12; run.bumps--;
+        tell.change({ ...run }, 'bump');
         if (run.bumps <= 0) { state = 'over'; draw(); tell.end({ ...run }); return; }
       } else if (p.x < -3.4) p.live = p.g.visible = false;
     }
@@ -163,7 +199,7 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
     if (nextRow < FAR - 4) row(Math.max(nextRow, FAR - 6));
     const before = gateX;
     gateX -= by;
-    if (before > 0 && gateX <= 0) { run.districts++; tell.change({ ...run }); }
+    if (before > 0 && gateX <= 0) { run.districts++; run.points += 5; tell.change({ ...run }, 'district'); }
     if (gateX < BEHIND) { gateX = 78; paintGate(route[run.districts % route.length]); }
     lay();
     draw();
@@ -176,21 +212,32 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
   paintGate(names[0]);
   gateX = 15;
   put('student', 1, 6); put('traffic', 2, 9); put('student', 0, 12); put('traffic', 0, 20);
-  document.fonts.load('800 128px "Anek Bangla Variable"', names[0]).then(() => { rick.repaint(names[0], { hood: C.red, petal: C.pink, trim: C.yolk }); paintGate(names[0]); if (state === 'ready') still(); });
+  document.fonts.load('800 128px "Anek Bangla Variable"', names[0]).then(() => { rick.repaint(names[0], look); paintGate(names[0]); if (state === 'ready') still(); });
   still();
 
   return {
     start() {
       for (const p of pool) p.live = p.g.visible = false;
-      run = { students: 0, districts: 0, bumps: BUMPS };
+      run = fresh();
+      blooms.length = 0;
       route = [...names].sort(() => Math.random() - 0.5);
-      lane = open = 1; z = gone = speed = clock = safe = 0; hurt = -9; gateX = 46; nextRow = 20;
+      lane = open = 1; z = gone = speed = clock = safe = y = vy = light = 0; hurt = -9; gateX = 46; nextRow = 20;
       paintGate(route[0]);
       while (nextRow < FAR - 6) row(nextRow);
-      tell.change({ ...run });
+      tell.change({ ...run }, 'start');
       go();
     },
     steer(by: number) { if (state === 'playing') lane = clamp(lane + by, 0, 2); },
+    jump() { if (state === 'playing' && !y && !vy) { vy = LIFT; y = 0.001; tell.change({ ...run }, 'jump'); } },
+    /** Traffic ahead pulls over to let the rickshaw through. */
+    ring() {
+      if (state !== 'playing' || run.bell < 1) return false;
+      run.bell = 0; safe = Math.max(safe, clock + 0.6);
+      for (const p of pool) if (p.live && p.kind === 'traffic' && p.x > -1 && p.x < 34) p.aside = clock + Math.max(0, p.x) * 0.012;
+      tell.change({ ...run }, 'bell');
+      return true;
+    },
+    dress(i: number) { look = DESIGNS[i]; rick.repaint(names[0], look); if (state !== 'playing') still(); },
     pause() { if (state !== 'playing') return false; state = 'paused'; cancelAnimationFrame(frame); frame = 0; return true; },
     resume() { if (state === 'paused') go(); },
     get playing() { return state === 'playing'; },

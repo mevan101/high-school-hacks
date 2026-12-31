@@ -1,38 +1,131 @@
 ---
 import Page from '../layouts/Page.astro';
 import districts from '../data/districts.json';
+import { levels } from '../data/levels';
+import { DESIGNS } from '../scripts/rickart';
 import '../styles/play.css';
 const base = import.meta.env.BASE_URL;
+const games = [
+  ['rush', 'Rickshaw rush', 'Steer, hop and ring the bell through traffic.'],
+  ['carrom', 'Carrom', 'Against the computer, or a friend on the same screen.'],
+  ['drive', 'Drive the rickshaw', 'Eight puzzles. You write the program.'],
+  ['fuchka', 'Fuchka stall', 'Remember every order. One minute.'],
+  ['find', 'Find the district', 'Ten names, one map.'],
+  ['clock', 'Stop the clock', 'Count 6.40 seconds in your head.'],
+];
+const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 ---
-<Page title="Game zone | High School Hacks 2027" description="Three small games from High School Hacks: ride a rickshaw through traffic, find districts on the map, and stop the clock.">
-  <section class="game rush" id="rush">
+<Page title="Game zone | High School Hacks 2027" description="Six free games from High School Hacks: rickshaw rush, carrom, a coding puzzle, a fuchka stall, a district map and a clock.">
+  <section class="hall" id="hall">
     <div class="wrap">
       <div class="zone-head">
         <h1>Game zone</h1>
-        <noscript><p class="big">The games need JavaScript.</p></noscript>
-        <p class="zone-links"><a class="btn" href="#rush-stage">Rickshaw rush</a> <a class="btn" href="#find">Find the district</a> <a class="btn" href="#clock">Stop the clock</a></p>
+        <button class="btn" id="mute" type="button" aria-pressed="true">Sound is on</button>
       </div>
-      <div class="rush-stage" id="rush-stage" tabindex="-1" role="group" aria-label="Rickshaw rush">
+      <noscript><p class="big">The games need JavaScript.</p></noscript>
+      <ul class="posters">
+        {games.map(([id, name, text]) => (
+          <li><a href={`#${id}`}><img src={`${base}stills/game-${id}.webp`} width="800" height="500" alt="" /><strong>{name}</strong><span>{text}</span></a></li>
+        ))}
+      </ul>
+      <p class="after">Done playing? <a href={`${base}booth/`}>Take a photo in the booth</a>.</p>
+    </div>
+  </section>
+
+  <section class="game rush" id="rush" hidden>
+    <div class="wrap">
+      <div class="game-head"><h2 tabindex="-1">Rickshaw rush</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
+      <div class="rush-stage" id="rush-stage" tabindex="-1" role="group" aria-label="Rickshaw rush" data-time="day">
         <canvas id="rush-canvas" aria-hidden="true"></canvas>
-        <p class="score"><span>Students <b id="rush-students">0</b></span> <span>Bumps left <b id="rush-bumps">3</b></span></p>
+        <p class="score"><span>Points <b id="rush-points">0</b></span> <span>Bumps left <b id="rush-bumps">3</b></span></p>
         <div class="cover" id="rush-cover">
-          <h2>Rickshaw rush</h2>
-          <p id="rush-say" role="status">Pick up students and miss the traffic. Three bumps and the ride is over.</p>
+          <p id="rush-say" role="status">Pick up students and flowers. Hop over barriers, and steer around everything else.</p>
+          <fieldset class="designs" id="rush-designs">
+            <legend>Your rickshaw</legend>
+            {DESIGNS.map((d, i) => <label><input type="radio" name="rush-design" value={i} checked={i === 0} /><canvas width="144" height="126" aria-hidden="true"></canvas><span class="sr">{d.name}</span></label>)}
+          </fieldset>
           <button class="btn btn-main" id="rush-play" type="button" disabled>Loading</button>
         </div>
       </div>
       <div class="steer">
         <button class="btn btn-main" type="button" data-steer="-1">Left</button>
-        <p>Tap a side, or use the arrow keys. <b id="rush-best"></b></p>
+        <button class="btn btn-main" type="button" id="rush-jump">Hop</button>
+        <button class="btn bell" type="button" id="rush-bell" disabled>Bell</button>
         <button class="btn btn-main" type="button" data-steer="1">Right</button>
+      </div>
+      <p class="how">Swipe sideways to steer and up to hop. On a keyboard: arrows, and B for the bell. Flowers fill the bell, and ringing it makes traffic pull over. <b id="rush-best"></b></p>
+    </div>
+  </section>
+
+  <section class="game carrom" id="carrom" hidden>
+    <div class="wrap">
+      <div class="game-head"><h2 tabindex="-1">Carrom</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
+      <div class="carrom-grid">
+        <div>
+          <canvas id="carrom-board" width="868" height="868" tabindex="0" role="application" aria-label="Carrom board. Left and right arrows aim, up and down change power, Enter shoots."></canvas>
+          <label class="slide">Move the striker <input id="carrom-slide" type="range" min="-1" max="1" step="0.01" value="0" /></label>
+        </div>
+        <div class="carrom-side">
+          <p class="sides"><span id="carrom-a">You: 0</span> <span id="carrom-b">Computer: 0</span></p>
+          <p id="carrom-say" class="says" role="status">You play the light coins.</p>
+          <p>Drag back on the board and let go, like a slingshot. The first side to pot six coins wins, and the pink queen counts as one.</p>
+          <fieldset class="modes">
+            <legend>Play against</legend>
+            <label class="choice"><input type="radio" name="carrom-mode" value="one" checked /><span>The computer</span></label>
+            <label class="choice"><input type="radio" name="carrom-mode" value="two" /><span>A friend here</span></label>
+          </fieldset>
+          <p class="row"><button class="btn btn-main" id="carrom-shoot" type="button">Shoot</button> <button class="btn" id="carrom-new" type="button">New game</button></p>
+          <p><b id="carrom-best"></b></p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="game find" id="find">
-    <div class="wrap find-grid">
+  <section class="game drive" id="drive" hidden>
+    <div class="wrap">
+      <div class="game-head"><h2 tabindex="-1">Drive the rickshaw</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
+      <div class="drive-grid">
+        <div class="town">
+          <p id="drive-say" class="says" role="status">Loading the town.</p>
+          <canvas id="drive-canvas" role="img" aria-label="A little town with a road, a rickshaw, students and a school"></canvas>
+        </div>
+        <div>
+          <div id="drive-panel">
+            <p class="levels">{levels.map((_, i) => <button class="btn" type="button" data-level={i} aria-label={`Puzzle ${i + 1}`}>{i + 1}</button>)}</p>
+            <div class="program"><button class="btn" type="button" data-row="0" aria-pressed="true">Your program</button><ol class="slots" id="drive-main" aria-label="Your program"></ol></div>
+            <div class="program" id="drive-trick-row"><button class="btn" type="button" data-row="1" aria-pressed="false">The trick</button><ol class="slots" id="drive-trick" aria-label="The trick"></ol></div>
+            <p class="palette"><button class="move" type="button" data-add="F" data-step="F">Forward</button><button class="move" type="button" data-add="L" data-step="L">Left</button><button class="move" type="button" data-add="R" data-step="R">Right</button><button class="move" type="button" data-add="T" data-step="T">Trick</button></p>
+            <p class="row"><button class="btn btn-main" id="drive-go" type="button">Go</button> <button class="btn" id="drive-clear" type="button">Clear</button> <button class="btn btn-main" id="drive-next" type="button" hidden>Next puzzle</button> <button class="btn" id="drive-answer" type="button" hidden>Show me one way</button></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="game fuchka" id="fuchka" hidden>
+    <div class="wrap">
+      <div class="game-head"><h2 tabindex="-1">Fuchka stall</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
+      <p class="score plain"><span>Served <b id="fuchka-plates">0</b></span> <span>Seconds left <b id="fuchka-time">60</b></span></p>
+      <div class="stall-grid">
+      <div class="stall">
+        <canvas id="fuchka-canvas" width="900" height="430" aria-hidden="true"></canvas>
+        <ol id="fuchka-order" class="order" aria-label="The order"></ol>
+      </div>
+      <div>
+      <p id="fuchka-say" class="says" role="status">Fill each shell the way the customer wants it. You have one minute.</p>
+      <button class="btn btn-main" id="fuchka-go" type="button">Open the stall</button>
+      <div class="fillings">{fillings.map((f, i) => <button type="button" data-item={f} disabled><canvas width="120" height="120" aria-hidden="true"></canvas>{f}<span class="key" aria-hidden="true">{i + 1}</span></button>)}</div>
+      <p class="how">Tok is the sour tamarind water. Number keys 1 to 6 work too. <b id="fuchka-best"></b></p>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="game find" id="find" hidden>
+    <div class="wrap">
+      <div class="game-head"><h2 tabindex="-1">Find the district</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
+      <div class="find-grid">
       <div class="find-text">
-        <h2>Find the district</h2>
         <p>Ten names. How many can you put on the map?</p>
         <div class="find-panel" role="status">
           <p id="find-round" class="find-round"></p>
@@ -45,12 +138,13 @@ const base = import.meta.env.BASE_URL;
       <svg id="find-map" viewBox="0 0 720 1000" role="group" aria-label="Map of the 64 districts">
         {districts.map((d) => <path class={`c${d.color}`} d={d.d} role="button" aria-label={d.name} tabindex={d.name === 'Dhaka' ? '0' : '-1'} />)}
       </svg>
+      </div>
     </div>
   </section>
 
-  <section class="game clock" id="clock">
+  <section class="game clock" id="clock" hidden>
     <div class="wrap">
-      <h2>Stop the clock at 6.40</h2>
+      <div class="game-head"><h2 tabindex="-1">Stop the clock at 6.40</h2><p class="all"><a class="btn" href="#">All games</a></p></div>
       <p>One second for every ten districts. The numbers hide after two seconds, so count in your head.</p>
       <p class="digits" id="clock-digits" aria-hidden="true">0.00</p>
       <button class="btn" id="clock-go" type="button">Start</button>
@@ -59,13 +153,6 @@ const base = import.meta.env.BASE_URL;
     </div>
   </section>
 
-  <section class="game more">
-    <div class="wrap">
-      <h2>Now take a photo</h2>
-      <p>With your camera or without it.</p>
-      <a class="btn btn-main" href={`${base}booth/`}>Open the photo booth</a>
-    </div>
-  </section>
   <script id="district-data" type="application/json" set:html={JSON.stringify(districts.map(({ name, bn, box }) => ({ name, bn, box }))).replace(/</g, '\\u003c')}></script>
   <script>
     import '../scripts/play.ts';

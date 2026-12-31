@@ -42,8 +42,12 @@ Every pre-register button leads to `/join/`. Students under 18 can't continue un
 | 3D student crew | `src/scripts/three/crew.ts` |
 | Closing 3D scene, the rickshaw on the footer | `src/scripts/three/last.ts` |
 | Pictures for parents, sponsors and questions | `src/scripts/three/props.ts`, redrawn with `node scripts/stills.mjs` |
-| Game zone | `src/pages/play.astro`, `src/scripts/play.ts`, `src/scripts/three/rush.ts` |
+| Rickshaw designs, patterns and paintings | `src/scripts/rickart.ts` |
+| Game zone | `src/pages/play.astro`, `src/scripts/play.ts`, one file per game in `src/scripts/games/` |
+| 3D for the games | `src/scripts/three/rush.ts`, `town.ts` |
+| Coding puzzle levels | `src/data/levels.ts` |
 | Photo booth | `src/pages/booth.astro`, `src/scripts/booth.ts`, `src/scripts/three/portrait.ts` |
+| Booth props, cameras, frames | `src/scripts/booth/`, names in `src/data/booth.ts` |
 | Which fair toys open a page | `events` in `src/data/content.ts` |
 | 3D fair toys | `src/scripts/three/toys.ts`, placed by `fair.ts` |
 | District shapes and names | `src/data/districts.json`, rebuilt with `scripts/districts.py` |

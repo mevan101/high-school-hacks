@@ -1,6 +1,11 @@
 // The photo booth. Pictures are made on this device only: nothing here sends, uploads or stores one.
 // Keep it that way. Most people who open this page are children.
-import { C, flower } from './draw';
+import { C } from './draw';
+import { paint, lands, thumb } from './booth/props';
+import { films, body } from './booth/cameras';
+import { print as develop, frameThumb } from './booth/print';
+import { scene, DESIGNS } from './rickart';
+import { sound } from './sound';
 import type { Look } from './three/portrait';
 import type { Hair } from './three/kit';
 
@@ -16,56 +21,56 @@ let mode: 'camera' | 'pegs' | null = null, stream: MediaStream | null = null, fr
 let shots: HTMLCanvasElement[] = [];
 
 /* Dress-up: each one is drawn about 200 across, around its own middle */
-type Prop = { kind: string; x: number; y: number; size: number };
-const round = (c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-const paint: Record<string, (c: CanvasRenderingContext2D) => void> = {
-  glasses(c) {
-    c.fillStyle = C.ink; c.fillRect(-100, -24, 200, 14);
-    for (const s of [-1, 1]) { c.beginPath(); c.roundRect(s * 52 - 44, -28, 88, 62, 26); c.fillStyle = C.pink; c.fill(); c.beginPath(); c.roundRect(s * 52 - 33, -18, 66, 42, 18); c.fillStyle = C.ink; c.fill(); }
-  },
-  crown(c) {
-    c.fillStyle = C.yolk; c.beginPath(); c.moveTo(-95, 45);
-    for (const [x, y] of [[-105, -50], [-55, -5], [0, -72], [55, -5], [105, -50], [95, 45]]) c.lineTo(x, y);
-    c.fill(); c.fillStyle = C.red; c.fillRect(-95, 26, 190, 26);
-    for (const [x, y] of [[-105, -52], [0, -74], [105, -52]]) round(c, x, y, 13, C.pink);
-    for (const x of [-60, 0, 60]) round(c, x, 39, 7, C.white);
-  },
-  garland(c) { for (let i = 0; i <= 20; i++) { const a = (i / 20) * Math.PI; round(c, Math.cos(a) * 100, Math.sin(a) * 105 - 40, 15, i % 4 === 2 ? C.yolk : C.orange); round(c, Math.cos(a) * 100, Math.sin(a) * 105 - 40, 6, C.red); } },
-  flower(c) { round(c, 0, 0, 92, C.white); flower(c, 0, 0, 82); },
-  badge(c) { round(c, 0, 0, 92, C.white); round(c, 0, 0, 80, C.red); c.fillStyle = C.yolk; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 96px "Anek Bangla Variable", sans-serif'; c.fillText('৬৪', 0, 10); },
-};
+type Prop = { kind: string; x: number; y: number; size: number; turn: number };
 let worn: Prop[] = [], picked = -1;
 const tools = $('#prop-tools');
 const choose = (i: number) => { picked = i; tools.hidden = i < 0; view.style.touchAction = worn.length ? 'none' : 'pan-y'; };
 for (const b of $$<HTMLButtonElement>('[data-prop]')) b.addEventListener('click', () => {
   if (worn.length >= 12) { status.textContent = 'That’s twelve. Remove one first.'; return; }
-  worn.push({ kind: b.dataset.prop!, x: W / 2 + (worn.length % 5 - 2) * 40, y: b.dataset.prop === 'crown' ? H * 0.2 : b.dataset.prop === 'garland' ? H * 0.7 : H * 0.42, size: 1 });
+  const kind = b.dataset.prop!, [y, size] = lands[kind] ?? [0.42, 1];
+  worn.push({ kind, x: W / 2 + [0, 90, -90, 180, -180][worn.length % 5], y: H * y, size, turn: 0 });
   choose(worn.length - 1);
-  status.textContent = `${b.textContent} added. Drag it into place, or use the arrow keys.`;
+  status.textContent = `${b.getAttribute('aria-label')} added. Drag it into place. Two fingers turn it and change its size.`;
   view.focus({ preventScroll: true });
 });
 const resize = (by: number) => { const p = worn[picked]; if (p) p.size = Math.max(0.4, Math.min(3.2, p.size * by)); };
 $('#bigger').addEventListener('click', () => resize(1.18));
 $('#smaller').addEventListener('click', () => resize(1 / 1.18));
+const turn = (by: number) => { const p = worn[picked]; if (p) p.turn += by; };
+$('#left').addEventListener('click', () => turn(-0.2));
+$('#right').addEventListener('click', () => turn(0.2));
 $('#remove').addEventListener('click', () => { worn.splice(picked, 1); choose(worn.length - 1); });
 const spot = (e: PointerEvent) => { const r = view.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
-let held: { dx: number; dy: number } | null = null;
+const fingers = new Map<number, { x: number; y: number }>();
+let held: { dx: number; dy: number } | null = null, pinch: { far: number; angle: number; size: number; turn: number } | null = null;
+const span = () => { const [a, b] = [...fingers.values()]; return { far: Math.hypot(b.x - a.x, b.y - a.y) || 1, angle: Math.atan2(b.y - a.y, b.x - a.x) }; };
 view.addEventListener('pointerdown', (e) => {
-  const { x, y } = spot(e), i = worn.findLastIndex((p) => Math.hypot(p.x - x, p.y - y) < 105 * p.size);
+  const p = spot(e);
+  fingers.set(e.pointerId, p);
+  if (fingers.size === 2 && worn[picked]) { pinch = { ...span(), size: worn[picked].size, turn: worn[picked].turn }; held = null; view.setPointerCapture(e.pointerId); return; }
+  const i = worn.findLastIndex((w) => Math.hypot(w.x - p.x, w.y - p.y) < 105 * w.size);
   choose(i);
   if (i < 0) return;
-  held = { dx: worn[i].x - x, dy: worn[i].y - y };
+  held = { dx: worn[i].x - p.x, dy: worn[i].y - p.y };
   view.setPointerCapture(e.pointerId);
 });
 const move = (x: number, y: number) => { worn[picked].x = Math.max(0, Math.min(W, x)); worn[picked].y = Math.max(0, Math.min(H, y)); };
-view.addEventListener('pointermove', (e) => { if (held && worn[picked]) { const { x, y } = spot(e); move(x + held.dx, y + held.dy); } });
-for (const end of ['pointerup', 'pointercancel'] as const) view.addEventListener(end, () => { held = null; });
+view.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  const p = spot(e), w = worn[picked];
+  fingers.set(e.pointerId, p);
+  if (!w) return;
+  if (pinch && fingers.size === 2) { const s = span(); w.size = Math.max(0.4, Math.min(3.2, (pinch.size * s.far) / pinch.far)); w.turn = pinch.turn + s.angle - pinch.angle; } else if (held) move(p.x + held.dx, p.y + held.dy);
+});
+for (const end of ['pointerup', 'pointercancel'] as const) view.addEventListener(end, (e) => { fingers.delete(e.pointerId); held = pinch = null; });
 view.addEventListener('keydown', (e) => {
   const p = worn[picked], by = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
   if (!p) return;
   if (by) { e.preventDefault(); move(p.x + by[0], p.y + by[1]); }
   else if (e.key === '+' || e.key === '=') resize(1.18);
   else if (e.key === '-') resize(1 / 1.18);
+  else if (e.key === '[') turn(-0.1);
+  else if (e.key === ']') turn(0.1);
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); $('#remove').click(); }
 });
 
@@ -91,7 +96,7 @@ function showTeam() {
   $<HTMLButtonElement>('#add-person').disabled = team.length > 3;
   $<HTMLButtonElement>('#drop-person').disabled = team.length < 2;
 }
-$('#looks').addEventListener('change', (e) => {
+$('#step-booth').addEventListener('change', (e) => {
   const { name, value } = e.target as HTMLInputElement, l = team[who], n = Number(value);
   if (name === 'clothes') l.clothes = CLOTHES[n];
   if (name === 'hair') l.hair = HAIRS[n];
@@ -102,9 +107,17 @@ $('#add-person').addEventListener('click', () => { team.push({ clothes: CLOTHES[
 $('#drop-person').addEventListener('click', () => { team.splice(who, 1); who = Math.min(who, team.length - 1); showTeam(); });
 
 /* The live picture */
-function curtain() {
-  for (let i = 0; i < 12; i++) { pen.fillStyle = i % 2 ? '#ffe3a1' : '#ffd15c'; pen.fillRect(i * 80, 0, 80, H); }
-  pen.fillStyle = '#ff9e82'; pen.fillRect(0, H * 0.67, W, H * 0.33);
+let film = 'plain', wall = 'stripes', painted = '';
+const curtain = document.createElement('canvas');
+curtain.width = W; curtain.height = H;
+/** The backdrop behind peg people: stripes, or one of the rickshaw paintings. */
+function hang() {
+  if (painted === wall) return;
+  painted = wall;
+  const c = curtain.getContext('2d')!, d = DESIGNS.find((x) => x.scene === wall);
+  if (!d) for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#ffe3a1' : '#ffd15c'; c.fillRect(i * 80, 0, 80, H); }
+  else { const k = (H * 0.72) / 336; c.save(); c.translate(W / 2 - 384 * k, 0); c.scale(k, k); scene(c, d); c.restore(); }
+  c.fillStyle = d ? d.band : '#ff9e82'; c.fillRect(0, H * 0.67, W, H * 0.33);
 }
 function draw(now: number, pose = shots.length % SHOTS, k = 0) {
   let up = 0;
@@ -115,15 +128,36 @@ function draw(now: number, pose = shots.length % SHOTS, k = 0) {
       pen.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
       pen.restore();
     } else { pen.fillStyle = C.ink; pen.fillRect(0, 0, W, H); }
-  } else if (portrait) { curtain(); up = portrait.draw(now / 1000, pose, k); pen.drawImage(portrait.canvas, 0, 0, W, H); }
-  worn.forEach((p, i) => {
-    pen.save(); pen.translate(p.x, p.y - up); pen.scale(p.size, p.size);
+  } else if (portrait) { hang(); pen.drawImage(curtain, 0, 0); up = portrait.draw(now / 1000, pose, k); pen.drawImage(portrait.canvas, 0, 0, W, H); }
+  worn.forEach((p) => {
+    pen.save(); pen.translate(p.x, p.y - up); pen.rotate(p.turn); pen.scale(p.size, p.size);
     paint[p.kind](pen);
-    if (i === picked && !shooting) { pen.strokeStyle = C.white; pen.lineWidth = 5 / p.size; pen.setLineDash([14 / p.size, 10 / p.size]); pen.beginPath(); pen.arc(0, 0, 118, 0, 7); pen.stroke(); }
     pen.restore();
   });
+  pen.save(); films[film](pen, now / 1000); pen.restore();
+  const p = worn[picked];
+  if (p && !shooting) {
+    pen.save(); pen.translate(p.x, p.y - up); pen.scale(p.size, p.size); pen.strokeStyle = C.white; pen.lineWidth = 5 / p.size; pen.setLineDash([14 / p.size, 10 / p.size]); pen.beginPath(); pen.arc(0, 0, 118, 0, 7); pen.stroke();
+    pen.restore();
+  }
 }
 const loop = (now: number) => { draw(now); frame = requestAnimationFrame(loop); };
+
+/* Cameras, backdrops and the prop box */
+const pickCamera = (id: string) => { film = id; body($<HTMLCanvasElement>('#body'), id); };
+for (const r of $$<HTMLInputElement>('[name=camera]')) r.addEventListener('change', () => { pickCamera(r.value); sound.knock(); });
+for (const r of $$<HTMLInputElement>('[name=backdrop]')) r.addEventListener('change', () => { wall = r.value; });
+/** Pictures for the pickers, painted once the lettering has loaded. */
+function dress() {
+  for (const b of $$<HTMLButtonElement>('[data-prop]')) thumb(b.querySelector('canvas')!, b.dataset.prop!);
+  for (const r of $$<HTMLInputElement>('[name=camera]')) { const big = document.createElement('canvas'), t = r.parentElement!.querySelector('canvas')!; body(big, r.value); t.getContext('2d')!.drawImage(big, 0, 0, t.width, t.height); }
+  for (const r of $$<HTMLInputElement>('[name=backdrop]')) { wall = r.value; hang(); r.parentElement!.querySelector('canvas')!.getContext('2d')!.drawImage(curtain, 0, 0, 160, 120); }
+  wall = value('backdrop');
+  for (const r of $$<HTMLInputElement>('[name=frame]')) frameThumb(r.parentElement!.querySelector('canvas')!, r.value);
+  pickCamera(value('camera'));
+}
+function tab(id: string) { for (const p of $$('[data-panel]')) p.hidden = p.dataset.panel !== id; $<HTMLInputElement>(`[name=tab][value=${id}]`).checked = true; }
+for (const r of $$<HTMLInputElement>('[name=tab]')) r.addEventListener('change', () => tab(r.value));
 
 /* Moving between the three steps */
 const show = (id: 'start' | 'booth' | 'result') => { for (const s of ['start', 'booth', 'result']) $(`#step-${s}`).hidden = s !== id; };
@@ -141,7 +175,8 @@ function enter(m: 'camera' | 'pegs') {
   shots = [];
   shooting = 0;
   snap.disabled = false;
-  $('#looks').hidden = m !== 'pegs';
+  for (const e of $$('.pegs-only')) e.hidden = m !== 'pegs';
+  tab('camera');
   show('booth');
   status.textContent = '';
   cancelAnimationFrame(frame);
@@ -195,6 +230,7 @@ snap.addEventListener('click', async () => {
   for (let n = 0; n < SHOTS; n++) {
     for (let s = n ? 2 : 3; s > 0; s--) {
       count.textContent = String(s);
+      sound.tick();
       status.textContent = `Photo ${n + 1} of ${SHOTS}`;
       await wait(800);
       if (shooting !== mine) return;
@@ -206,6 +242,7 @@ snap.addEventListener('click', async () => {
     shot.width = W; shot.height = H;
     shot.getContext('2d')!.drawImage(view, 0, 0);
     shots.push(shot);
+    sound.knock();
     view.classList.add('flash');
     await wait(700);
     view.classList.remove('flash');
@@ -220,35 +257,17 @@ snap.addEventListener('click', async () => {
   $('#booth-top').scrollIntoView({ block: 'start' });
 });
 
-/* The strip */
+/* The print */
+const value = (name: string) => $<HTMLInputElement>(`[name=${name}]:checked`).value;
 function print() {
   if (shots.length < SHOTS) return;
-  const c = strip.getContext('2d')!, d = districts[Number($<HTMLSelectElement>('#booth-district').value)], color = $<HTMLInputElement>('[name=frame]:checked').value;
-  const w = 720, m = 48, pw = w - m * 2, ph = pw * 0.75, top = 150;
-  strip.width = w;
-  strip.height = top + SHOTS * (ph + 28) + 236;
-  c.fillStyle = color; c.fillRect(0, 0, w, strip.height);
-  c.fillStyle = C.yolk;
-  for (let y = 21; y < strip.height; y += 34) for (const x of [21, w - 21]) { c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); }
-  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.fillStyle = C.white; c.font = '800 74px "Anek Latin Variable", sans-serif'; c.fillText('High School Hacks', w / 2, 106);
-  shots.forEach((s, i) => {
-    const y = top + i * (ph + 28);
-    c.fillStyle = C.white; c.fillRect(m - 10, y - 10, pw + 20, ph + 20);
-    c.drawImage(s, m, y, pw, ph);
-  });
-  const y = strip.height - 236;
-  for (const x of [108, w - 108]) { c.fillStyle = C.white; c.beginPath(); c.arc(x, y + 102, 66, 0, 7); c.fill(); flower(c, x, y + 102, 58); }
-  c.fillStyle = C.white;
-  let px = 104;
-  do c.font = `800 ${px}px "Anek Bangla Variable", sans-serif`; while (c.measureText(d.bn).width > 340 && (px -= 6) > 40);
-  c.fillText(d.bn, w / 2, y + 122);
-  c.fillStyle = C.yolk; c.font = '700 40px "Anek Latin Variable", sans-serif'; c.fillText(`${d.name}, 2027`, w / 2, y + 180);
-  strip.setAttribute('aria-label', `Your photo strip: three photos in a painted frame, with the name ${d.name}`);
+  const d = districts[Number($<HTMLSelectElement>('#booth-district').value)], layout = value('layout');
+  develop(strip, shots, layout, value('frame'), d.bn, d.name);
+  strip.dataset.layout = layout;
+  strip.setAttribute('aria-label', `Your three photos in a painted frame, with the name ${d.name}`);
 }
-$('#booth-district').addEventListener('change', print);
-for (const r of $$('[name=frame]')) r.addEventListener('change', print);
-Promise.all([document.fonts.load('800 104px "Anek Bangla Variable"', 'ঢাকা৬৪'), document.fonts.load('800 74px "Anek Latin Variable"', 'High')]).then(print, () => {});
+$('#step-result').addEventListener('change', print);
+Promise.all([document.fonts.load('800 104px "Anek Bangla Variable"', 'ঢাকা৬৪'), document.fonts.load('800 74px "Anek Latin Variable"', 'High')]).then(() => { print(); dress(); }, dress);
 $('#save').addEventListener('click', () => strip.toBlob((blob) => {
   if (!blob) return;
   const a = document.createElement('a');
