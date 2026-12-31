@@ -365,12 +365,19 @@ test('saying no to the camera still leaves a way in', async ({ page }) => {
 test('the game zone opens one game at a time and the back button returns', async ({ page }) => {
   let loads = 0;
   page.on('load', () => { loads++; });
+  // says where the focus went if a heading loses it
+  await page.addInitScript(() => {
+    const log: string[] = ((window as unknown as { log: string[] }).log = []), name = (t: EventTarget | null) => (t instanceof Element ? `${t.tagName} ${t.id} ${(t.textContent ?? '').slice(0, 16)}` : 'window');
+    for (const kind of ['focus', 'blur', 'hashchange', 'visibilitychange', 'pointerdown', 'error', 'unhandledrejection']) addEventListener(kind, (e) => { log.push(`${Math.round(performance.now())} ${kind} ${name(e.target)} ${location.hash} ${(e as ErrorEvent).message ?? ''}`); }, true);
+  });
   await page.goto('./play/');
   await expect(page.locator('.posters a')).toHaveCount(6);
   for (const id of ['rush', 'carrom', 'drive', 'fuchka', 'find', 'clock']) {
     await page.locator(`.posters a[href="#${id}"]`).click();
     expect(loads, 'the page never reloads by itself').toBe(1);
-    await expect(page.locator(`#game-${id} h2`)).toBeFocused();
+    await expect(page.locator(`#game-${id} h2`)).toBeFocused().catch(async (e: Error) => {
+      throw new Error(`${e.message}\n${await page.evaluate(() => [`page has focus: ${document.hasFocus()}`, `at: ${document.activeElement?.outerHTML.slice(0, 90)}`, `now: ${Math.round(performance.now())}`, ...(window as unknown as { log: string[] }).log.slice(-24)].join('\n'))}`);
+    });
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
     await page.goBack();
