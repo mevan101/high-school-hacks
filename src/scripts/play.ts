@@ -9,13 +9,13 @@ const load: Record<string, () => Promise<{ init(): Promise<Game> }>> = {
   rush: () => import('./games/rush'), drive: () => import('./games/drive'), carrom: () => import('./games/carrom'),
   fuchka: () => import('./games/fuchka'), find: () => import('./games/find'), clock: () => import('./games/clock'),
 };
-const running: Record<string, Promise<Game>> = {}, title = document.title;
+const running: Record<string, Promise<Game | null>> = {}, title = document.title;
 let now = '';
 
 function open(id: string, focus: boolean) {
   if (id === now) return;
   const was = now;
-  void running[was]?.then((g) => g.stop());
+  void running[was]?.then((g) => g?.stop());
   now = id;
   $('#hall').hidden = !!id;
   for (const s of $$('.game')) s.hidden = s.id !== `game-${id}`;
@@ -28,8 +28,15 @@ function open(id: string, focus: boolean) {
   // until a game has loaded its buttons can't be pressed, so no tap is silently lost
   const parts = [...heading.closest('.wrap')!.children].filter((el) => !el.contains(heading)) as HTMLElement[];
   for (const el of parts) el.inert = true;
-  running[id] = load[id]().then((m) => m.init());
-  running[id].then(() => { for (const el of parts) el.inert = false; }, () => {
+  // Starting a 3D game can hold up a slow device for seconds, so the page is painted first,
+  // and a game the player has already left waits until they come back.
+  running[id] = load[id]().then(async (m) => {
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
+    if (now === id) return m.init();
+    delete running[id];
+    return null;
+  });
+  running[id].then((g) => { if (g) for (const el of parts) el.inert = false; }, () => {
     delete running[id];
     $(`#game-${id} [role=status]`).textContent = 'This game didn’t load. Check your connection and refresh the page.';
   });

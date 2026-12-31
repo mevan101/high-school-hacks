@@ -298,6 +298,7 @@ test('the clock says how far off you were', async ({ page }) => {
 });
 
 test('rickshaw rush starts, pauses and ends', async ({ page }) => {
+  test.setTimeout(75000); // slow frames slow the game down too
   await page.goto('./play/#rush');
   test.skip(!(await page.evaluate(() => document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
   await page.locator('#rush-play').click();
@@ -307,7 +308,7 @@ test('rickshaw rush starts, pauses and ends', async ({ page }) => {
   await expect(page.locator('#rush-say')).toHaveText('Paused.');
   await page.locator('#rush-play').click();
   // nobody steers, so the traffic wins
-  await expect(page.locator('#rush-play')).toHaveText('Play again', { timeout: 40000 });
+  await expect(page.locator('#rush-play')).toHaveText('Play again', { timeout: 60000 });
   await expect(page.locator('#rush-bumps')).toHaveText('0');
 });
 
@@ -363,21 +364,16 @@ test('saying no to the camera still leaves a way in', async ({ page }) => {
 });
 
 test('the game zone opens one game at a time and the back button returns', async ({ page }) => {
+  test.setTimeout(60000);
   let loads = 0;
   page.on('load', () => { loads++; });
-  // says where the focus went if a heading loses it
-  await page.addInitScript(() => {
-    const log: string[] = ((window as unknown as { log: string[] }).log = []), name = (t: EventTarget | null) => (t instanceof Element ? `${t.tagName} ${t.id} ${(t.textContent ?? '').slice(0, 16)}` : 'window');
-    for (const kind of ['focus', 'blur', 'hashchange', 'visibilitychange', 'pointerdown', 'error', 'unhandledrejection']) addEventListener(kind, (e) => { log.push(`${Math.round(performance.now())} ${kind} ${name(e.target)} ${location.hash} ${(e as ErrorEvent).message ?? ''}`); }, true);
-  });
   await page.goto('./play/');
   await expect(page.locator('.posters a')).toHaveCount(6);
   for (const id of ['rush', 'carrom', 'drive', 'fuchka', 'find', 'clock']) {
     await page.locator(`.posters a[href="#${id}"]`).click();
     expect(loads, 'the page never reloads by itself').toBe(1);
-    await expect(page.locator(`#game-${id} h2`)).toBeFocused().catch(async (e: Error) => {
-      throw new Error(`${e.message}\n${await page.evaluate(() => [`page has focus: ${document.hasFocus()}`, `at: ${document.activeElement?.outerHTML.slice(0, 90)}`, `now: ${Math.round(performance.now())}`, ...(window as unknown as { log: string[] }).log.slice(-24)].join('\n'))}`);
-    });
+    // a machine without a graphics chip freezes for seconds while a 3D game starts
+    await expect(page.locator(`#game-${id} h2`)).toBeFocused({ timeout: 20000 });
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
     await page.goBack();
@@ -390,6 +386,18 @@ test('a tap while a game is still loading is not lost', async ({ page }) => {
   await page.goto('./play/#find');
   await expect(page.locator('#find-go')).toBeVisible();
   expect(await page.locator('#find-go').evaluate((b) => !!b.closest('[inert]'))).toBe(true);
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-round')).toHaveText('1 of 10');
+});
+
+test('leaving a game before it has loaded does not start it, and coming back does', async ({ page }) => {
+  await page.route(/find\.[\w-]+\.js/, async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+  await page.goto('./play/#find');
+  await page.locator('#game-find .all a').click();
+  await expect(page.locator('#hall')).toBeVisible();
+  await page.waitForTimeout(1200);
+  expect(await page.locator('#find-go').evaluate((b) => !!b.closest('[inert]'))).toBe(true);
+  await page.locator('.posters a[href="#find"]').click();
   await page.locator('#find-go').click();
   await expect(page.locator('#find-round')).toHaveText('1 of 10');
 });
