@@ -9,7 +9,7 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "astro build && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^6.0.0",

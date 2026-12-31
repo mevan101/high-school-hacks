@@ -363,10 +363,13 @@ test('saying no to the camera still leaves a way in', async ({ page }) => {
 });
 
 test('the game zone opens one game at a time and the back button returns', async ({ page }) => {
+  let loads = 0;
+  page.on('load', () => { loads++; });
   await page.goto('./play/');
   await expect(page.locator('.posters a')).toHaveCount(6);
   for (const id of ['rush', 'carrom', 'drive', 'fuchka', 'find', 'clock']) {
     await page.locator(`.posters a[href="#${id}"]`).click();
+    expect(loads, 'the page never reloads by itself').toBe(1);
     await expect(page.locator(`#game-${id} h2`)).toBeFocused();
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
