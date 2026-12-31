@@ -14,6 +14,22 @@
 .posters strong { display: block; margin-top: 12px; font-size: clamp(1.5rem, 2.3vw, 2.125rem); font-weight: 800; line-height: 1.05; }
 .posters span { display: block; margin-top: 4px; max-width: 24em; line-height: 1.35; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .posters li:nth-child(odd) a:hover img { rotate: -1.6deg; scale: 1.02; } .posters li:nth-child(even) a:hover img { rotate: 1.6deg; scale: 1.02; } }
+.flowers { display: inline-flex; gap: 5px; vertical-align: middle; }
+.posters .flowers { display: flex; margin-top: 9px; }
+.flowers i, .garland i { width: 26px; height: 26px; border-radius: 50%; border: 2px dashed currentColor; }
+/* a marigold: two rings of round petals */
+.flowers[data-n='1'] i:nth-child(-n+1), .flowers[data-n='2'] i:nth-child(-n+2), .flowers[data-n='3'] i, .garland .on { border: 0; background: radial-gradient(circle, #ffd34d 0 22%, #0000 23%), repeating-conic-gradient(#ff7a1f 0 20deg, #e2591a 20deg 40deg); clip-path: polygon(50% 0, 61% 9%, 75% 7%, 80% 20%, 93% 25%, 91% 39%, 100% 50%, 91% 61%, 93% 75%, 80% 80%, 75% 93%, 61% 91%, 50% 100%, 39% 91%, 25% 93%, 20% 80%, 7% 75%, 9% 61%, 0 50%, 9% 39%, 7% 25%, 20% 20%, 25% 7%, 39% 9%); }
+.garland-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin-bottom: clamp(20px, 2.6vw, 36px); line-height: 1.35; }
+.garland { display: flex; flex: 1 1 420px; max-width: 760px; padding-bottom: 14px; }
+.garland i { flex: 1 1 0; width: auto; height: auto; aspect-ratio: 1; margin-right: -3px; }
+.garland i:nth-child(6n + 2), .garland i:nth-child(6n) { translate: 0 22%; } .garland i:nth-child(6n + 3), .garland i:nth-child(6n + 5) { translate: 0 38%; } .garland i:nth-child(6n + 4) { translate: 0 44%; }
+.garland-row b { display: block; }
+.game-head { display: grid; grid-template-columns: 1fr auto; } .game-head .goal { grid-column: 1 / -1; }
+.goal { margin-top: -6px; font-weight: 650; line-height: 1.3; }
+.goal .flowers { margin-right: 8px; } .goal .flowers i { width: 22px; height: 22px; }
+.all { display: flex; gap: 8px; }
+.game:fullscreen { overflow-y: auto; padding-top: 18px; }
+.game:fullscreen .rush-stage { height: calc(100vh - 230px); }
 .after { margin-top: clamp(32px, 4vw, 56px); font-size: 1.25rem; font-weight: 600; }
 .game [inert] { opacity: 0.55; }
 .game [inert], .game .game-head ~ * { transition: opacity 200ms; }
@@ -24,6 +40,8 @@
 .score { display: flex; justify-content: space-between; gap: 10px; }
 .score span { padding: 9px 16px 7px; border-radius: 999px; background: var(--ink); color: var(--white); font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .score b { color: var(--yolk); }
+.score .late { background: var(--red); } .score .late b { color: var(--white); }
+.times { transition: scale 200ms var(--out); } .times[data-x='1'] { visibility: hidden; } .times[data-x='2'] { scale: 1.1; } .times[data-x='3'] { scale: 1.2; background: var(--pink) !important; } .times[data-x='3'] b { color: var(--white); }
 .score.plain { justify-content: flex-start; margin-bottom: 14px; }
 
 /* Rickshaw rush */
@@ -130,7 +148,9 @@
 .clock { background: var(--pink); color: #fff; }
 .clock :focus-visible { outline-color: var(--yolk); }
 @media (hover: hover) { .clock .btn:hover { background: var(--yolk); color: var(--ink); } }
-.digits { max-width: none !important; margin-block: 18px 8px; font-size: clamp(8rem, 30vw, 25rem); font-weight: 800; line-height: 0.86; letter-spacing: -0.03em; font-stretch: 84%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clock-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 80px); align-items: center; }
+#clock-dial { display: block; width: min(100%, 68svh); aspect-ratio: 1; height: auto; justify-self: center; }
+.digits { max-width: none !important; margin-block: 18px 8px; font-size: clamp(6rem, 17vw, 15rem); font-weight: 800; line-height: 0.86; letter-spacing: -0.03em; font-stretch: 84%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #clock-go { min-width: 210px; min-height: 72px; font-size: 1.5rem; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #clock-note { margin-top: 18px; min-height: 1.5em; font-size: 1.375rem; font-weight: 650; }
 
@@ -182,6 +202,9 @@
 .booth-result .ctas { margin-top: 28px; }
 .booth-result p { margin-top: 16px; max-width: 30em; }
 @media (prefers-reduced-motion: no-preference) {
+  .flowers.won i { animation: won 700ms var(--out); } .flowers.won i:nth-child(2) { animation-delay: 90ms; } .flowers.won i:nth-child(3) { animation-delay: 180ms; }
+  @keyframes won { 0% { scale: 1; rotate: 0deg; } 40% { scale: 1.9; } 100% { scale: 1; rotate: 360deg; } }
+  .score .late b { animation: late 1s infinite; } @keyframes late { 50% { opacity: 0.45; } }
   #view.flash { animation: flash 420ms ease-out; }
   @keyframes flash { from { opacity: 0.25; } }
 }
@@ -200,10 +223,12 @@
   .booth-start img { margin-top: 0; width: 220px; }
   .booth-live { display: block; }
   .booth-view { z-index: 1; top: var(--bar); padding-block: 6px 10px; background: var(--mint); max-width: 560px; margin: 0 auto 14px; } /* stays in sight while you pick props */
-  .digits { font-size: 37vw; }
+  .clock-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  #clock-dial { width: min(78vw, 42svh); }
+  .digits { font-size: min(30vw, 15svh); margin-block: 8px 4px; }
 }
 @media (max-width: 560px) {
-  .game-head { flex-wrap: nowrap; } .game h2 { font-size: 2.125rem; } .game-head .btn { padding: 11px 16px 9px; white-space: nowrap; }
+  .game h2 { font-size: 2.125rem; } .all { display: contents; } .game-head [data-full] { grid-area: 2 / 2; } .game-head .goal { grid-column: 1; } .game-head .btn { padding: 11px 16px 9px; white-space: nowrap; }
   .posters { gap: 24px 12px; } .posters img { border-width: 4px; border-radius: 18px; }
   .posters span { font-size: 1rem; }
   .cover { padding: 16px 18px 18px; } .designs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -212,12 +237,15 @@
   .order li { width: 51px; font-size: 0.875rem; } .order canvas { width: 34px; height: 34px; } .order .secret { height: 56px; }
 }
 @media (max-height: 560px) {
-  .game { padding-top: calc(var(--bar) + 10px); } .game-head { margin-bottom: 10px; } .game h2 { font-size: 2rem; }
+  .game { padding-top: calc(var(--bar) + 10px); } .game-head { margin-bottom: 10px; grid-template-columns: auto 1fr auto; } .game h2 { font-size: 2rem; }
+  .game-head .goal { grid-area: 1 / 2; margin: 0; font-size: 1rem; } .all { grid-area: 1 / 3; } .game-head .btn { padding: 11px 14px 9px; font-size: 1rem; }
+  .designs legend { position: absolute; clip-path: inset(50%); }
   .rush-stage { height: calc(100svh - var(--bar) - 16px); min-height: 290px; } .designs { margin-block: 6px 10px; } .cover { padding: 14px 20px; }
   .booth-view { position: relative; top: 0; max-width: 440px; }
 }
 @media (max-height: 560px) and (min-width: 640px) { /* a phone held sideways */
-  .carrom-grid, .drive-grid, .stall-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
+  .carrom-grid, .drive-grid, .stall-grid, .clock-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
+  #clock-dial { width: min(100%, calc(100svh - var(--bar) - 70px)); } .digits { font-size: 5rem; }
   #carrom-board { width: min(100%, calc(100svh - var(--bar) - 16px)); }
   .town { align-self: start; }
   #drive-canvas { height: calc(100svh - var(--bar) - 84px); }
