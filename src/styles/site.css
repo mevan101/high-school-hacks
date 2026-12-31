@@ -20,6 +20,7 @@
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   --gutter: max(5vw, 20px);
   --bar: 60px;
+  --page: scroll(root);
 }
 *, ::before, ::after { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--bar) + 12px); -webkit-text-size-adjust: 100%; }
@@ -66,6 +67,27 @@ main:focus { outline: none; }
 .nav ul { align-items: center; }
 .back { padding: 10px 0; font-weight: 600; }
 #menu-btn { display: none; }
+
+/* The timeline goes through a variable because the minifier otherwise folds it into the shorthand, which browsers reject.
+   You are here, and how far along: the rickshaw rides the bar as the page scrolls. Browsers without scroll timelines leave it out. */
+.nav li a[aria-current]:not(.nav-go) { box-shadow: inset 0 -4px 0 -1px var(--pink); }
+.rider { display: none; }
+@supports (animation-timeline: scroll()) {
+  .motion .nav { isolation: isolate; }
+  .motion .nav::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: var(--pink); transform-origin: 0 50%; animation: road linear both; animation-timeline: var(--page); }
+  .motion .rider { display: block; position: absolute; left: 0; bottom: -4px; z-index: -1; width: 32px; height: auto; pointer-events: none; animation: ride linear both; animation-timeline: var(--page); }
+  @keyframes road { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes ride { from { transform: translateX(-34px); } to { transform: translateX(calc(100vw - 34px)); } }
+}
+.fx { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 30; pointer-events: none; }
+/* pages hand over to each other instead of flashing white */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: 160ms ease-in both leave; }
+  ::view-transition-new(root) { animation: 320ms var(--out) both arrive; }
+  @keyframes leave { to { opacity: 0; } }
+  @keyframes arrive { from { opacity: 0; transform: translateY(18px); } }
+}
 
 /* Journey. By default a plain read; .motion pins it and brings in the 3D board. */
 .journey, .stage { background: var(--sky); }
@@ -166,6 +188,21 @@ h1 span:nth-child(1) { --go: -70; } h1 span:nth-child(2) { --go: -105; } h1 span
 .motion .rail li h3 { grid-row: 2; max-width: 10ch; }
 .motion .rail li { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); column-gap: 28px; }
 .motion .rail li .say { grid-row: 2; margin: 0; align-self: end; }
+
+/* Games: one big picture, three beside it */
+.arcade { background: var(--teal); color: var(--white); padding-block: clamp(72px, 9vw, 130px); }
+.arcade :focus-visible { outline-color: var(--yolk); }
+.arcade-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 16px 48px; align-items: end; margin-bottom: clamp(28px, 4vw, 56px); }
+.arcade-head p { font-size: 1.3125rem; line-height: 1.35; font-weight: 550; }
+.wall { display: grid; grid-template-columns: minmax(0, 2.55fr) minmax(0, 1fr); grid-template-rows: repeat(3, auto); gap: 22px clamp(20px, 2.6vw, 40px); }
+.wall li:first-child { grid-row: 1 / -1; }
+.wall a { display: block; text-decoration: none; border-radius: 20px; }
+.wall img { width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border: 6px solid var(--white); border-radius: 22px; transition: rotate 220ms var(--out), scale 220ms var(--out); }
+.wall strong { display: block; margin-top: 10px; font-size: 1.5rem; font-weight: 800; line-height: 1.05; }
+.wall li:first-child strong { font-size: clamp(2rem, 3.4vw, 3.25rem); }
+.wall span { display: block; margin-top: 3px; line-height: 1.3; }
+.arcade-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .wall a:hover img { rotate: -1deg; scale: 1.015; } }
 
 /* Sticker maker */
 .maker { background: var(--yolk); padding-block: clamp(72px, 10vw, 140px); }
@@ -293,6 +330,9 @@ footer p { max-width: 44em; }
   .nav ul { display: none; position: absolute; inset: 100% 0 auto; flex-direction: column; gap: 0; background: var(--bar-white); padding: 4px var(--gutter) 24px; max-height: calc(100svh - var(--bar)); overflow-y: auto; overscroll-behavior: contain; }
   .nav [aria-expanded='true'] + ul { display: flex; align-items: flex-start; }
   .nav li a { padding: 12px 0; font-size: 1.625rem; font-weight: 800; }
+  .arcade-head { grid-template-columns: minmax(0, 1fr); }
+  .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; gap: 24px 14px; }
+  .wall li:first-child { grid-area: auto; grid-column: 1 / -1; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero .still { order: 0; }
   .division, .parents-grid, .crew-text, .sponsors-head, .join-row, .faq-group { grid-template-columns: minmax(0, 1fr); }
@@ -364,6 +404,7 @@ footer p { max-width: 44em; }
 @media (max-width: 600px) {
   body { font-size: 1.125rem; }
   .tabs { display: grid; }
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wall li:last-child { grid-column: 1 / -1; } .wall img { border-width: 4px; }
   .tabs button { padding-inline: 12px; }
 }
 

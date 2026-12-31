@@ -1,5 +1,6 @@
 // Drive the rickshaw: a first taste of programming. Put steps in order, teach it a trick, press go.
-import { $, $$, best, type Game } from './kit';
+import { $, $$, best, buzz, report, type Game } from './kit';
+import { petalsFrom } from '../fx';
 import { levels } from '../../data/levels';
 import { sound } from '../sound';
 
@@ -64,16 +65,18 @@ export async function init(): Promise<Game> {
       const what = await town.go(s as 'F');
       if (what === 'stopped') return;
       if (what === 'student') sound.good(); else if (what === 'ok') sound.tick();
-      if (what === 'blocked') { sound.bad(); words = 'There’s no road there. Tap a step to take it out, then try again.'; break; }
+      if (what === 'blocked') { sound.bad(); buzz(60); words = 'There’s no road there. Tap a step to take it out, then try again.'; break; }
       if (what === 'school') { won = true; break; }
       if (what === 'waiting') words = 'You passed the school, but a student is still waiting.';
     }
     running = false; mark();
     if (won) {
-      sound.win();
+      sound.win(); petalsFrom($('#drive-canvas'), 40, 1.5);
+      const first = level + 1 > (best.get('drive-solved') ?? 0), more = first ? report('drive', level + 1).words : '';
       const used = rows[0].length + rows[1].length;
       open = Math.max(open, Math.min(levels.length - 1, level + 1)); best.set('drive', open);
       say.textContent = level === levels.length - 1 ? `Everyone’s at school, in ${used} steps. That was the last one. You just wrote real programs.` : `Everyone’s at school, in ${used} ${used === 1 ? 'step' : 'steps'}.`;
+      say.textContent += more;
       const next = $<HTMLButtonElement>('#drive-next'); next.hidden = level === levels.length - 1;
       render(); if (!next.hidden) next.focus({ preventScroll: true });
       void town.cheer();
@@ -87,6 +90,13 @@ export async function init(): Promise<Game> {
   $('#drive-clear').addEventListener('click', () => { halt(); rows = [[], []]; row = 0; say.textContent = levels[level].hint; render(); });
   $('#drive-next').addEventListener('click', () => { load(level + 1); $('[data-add=F]').focus({ preventScroll: true }); });
   $('#drive-answer').addEventListener('click', () => { const [a, b] = levels[level].answer; rows = [[...a], [...b]]; misses = 0; say.textContent = 'Here’s one way. Press go and watch what each step does.'; render(); });
+  // building a program from the keyboard, only while one of the game's own buttons has focus so arrows still scroll the page
+  $('#drive-panel').addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = { ArrowUp: 'F', ArrowLeft: 'L', ArrowRight: 'R', t: 'T', T: 'T' }[e.key];
+    if (step) { e.preventDefault(); $<HTMLButtonElement>(`[data-add=${step}]:not([hidden])`)?.click(); }
+    if (e.key === 'Backspace' && !running && rows[row].length) { e.preventDefault(); rows[row].pop(); sound.tick(); render(); if (document.activeElement === document.body) $('[data-add=F]').focus(); }
+  });
   load(open);
   return { stop() { if (running) halt(); } };
 }

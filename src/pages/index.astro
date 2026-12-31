@@ -9,7 +9,8 @@ import FormLink from '../components/FormLink.astro';
 const base = import.meta.env.BASE_URL;
 const title = 'High School Hacks 2027';
 const description = 'A free hackathon festival for grades 6–12 from all 64 districts of Bangladesh. Online qualifier, then a two-day final in Dhaka. Summer 2027.';
-const nav = [['Divisions', '#divisions'], ['The fair', '#festival'], ['Crew', '#crew'], ['Parents', '#parents'], ['Sponsors', '#sponsors'], ['Questions', '#faq']];
+const nav = [['Divisions', '#divisions'], ['The fair', '#festival'], ['Games', '#games'], ['Crew', '#crew'], ['Parents', '#parents'], ['Sponsors', '#sponsors'], ['Questions', '#faq']];
+const wall = [['rush', 'Rickshaw rush', 'Hop, steer and ring through Dhaka traffic.'], ['carrom', 'Carrom', 'Beat the computer or a friend.'], ['drive', 'Drive the rickshaw', 'Your first program, in arrows.'], ['fuchka', 'Fuchka stall', 'Remember every order.']];
 const mail = `mailto:${email}?subject=${encodeURIComponent('Sponsoring High School Hacks 2027')}`;
 const promise = 'Free for everyone. Open to every district. Never coded? Come anyway.'.split(' ');
 const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
@@ -118,6 +119,19 @@ const rows = [0, 1, 2].map((r) => districts.filter((_, i) => i % 3 === r));
               ))}
             </ul>
           </div>
+        </div>
+      </section>
+
+      <section class="arcade" id="games">
+        <div class="wrap">
+          <div class="arcade-head">
+            <h2>Play now, no sign-up</h2>
+            <p>Six games made for this site. Earn up to 18 marigolds, and save your score as a picture.</p>
+          </div>
+          <ul class="wall">
+            {wall.map(([id, name, text]) => <li><a href={`${base}play/#${id}`}><img src={`${base}stills/game-${id}.webp`} width="800" height="500" loading="lazy" alt="" /><strong>{name}</strong><span>{text}</span></a></li>)}
+          </ul>
+          <p class="arcade-more"><a class="btn" href={`${base}play/`}>All six games</a> <a class="btn" href={`${base}booth/`}>Photo booth</a></p>
         </div>
       </section>
 

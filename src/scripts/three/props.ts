@@ -1,6 +1,7 @@
 // Still pictures for the calmer half of the page: parents, sponsors and questions. The site never loads this file;
 // scripts/stills.mjs draws each prop once and saves it to public/stills/, so they cost a visitor one small image.
 import { THREE, C, SKIN, HAIR, makeStage, mesh, group, box, cyl, ball, ring, tube, peg, tent, steel, art, type Hair } from './kit';
+import { rickshaw, DESIGNS } from './rickshaw';
 
 const HALF = Math.PI / 2;
 /** A peg person turned to the camera. yaw swings them to their left or right. */
@@ -120,6 +121,7 @@ export const props: Record<string, [() => THREE.Object3D, number, number, number
   stage: [stageShow, 760, 640, 3.95, 1.35, 9],
   puzzle: [puzzle, 760, 520, 3.9, 0.98, 10],
   supplies: [supplies, 760, 600, 3.7, 0.86, 14],
+  mini: [() => rickshaw('ঢাকা', DESIGNS[0]).root, 320, 240, 3.1, 1.02, 3], // rides along the menu bar
   askers: [askers, 860, 720, 4.6, 1.75, 6],
 };
 

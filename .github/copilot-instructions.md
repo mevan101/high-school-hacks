@@ -1,6 +1,6 @@
 # Working on the High School Hacks 2027 site
 
-Astro static site with plain CSS, TypeScript and three.js. No UI framework. Run `npm run build` before you finish; it must pass with no errors.
+Astro static site with plain CSS, TypeScript and three.js. No UI framework. Run `npm run build` before you finish; it must pass with no errors. `npm run test:e2e` builds the site and tests that build, not the development server.
 
 ## Facts
 
@@ -43,6 +43,7 @@ Plain and specific, the way a student organizer would say it. No "unleash", "emp
 - The photo booth never sends, uploads or stores a photo, and the camera is asked for only after a tap and stops when the strip is done or the tab is hidden. Best scores in the game zone stay in the browser. No online scoreboard.
 - Traffic in Rickshaw Rush always leaves a lane open, one step from the last. No crashes, injuries or people as obstacles.
 - Every coding puzzle in `src/data/levels.ts` carries an `answer`, and a test drives it. A new level needs one.
+- Each game gives up to three marigolds; the goals are in `src/data/awards.ts` and games report through `report()` in `games/kit.ts`. Petals and floating words come from `src/scripts/fx.ts`, which stays quiet when motion is off. Nothing a player needs to know may appear only there.
 - Game posters in `public/stills/game-*.webp` are pictures of the real games. Retake them if a game's look changes.
 - Booth camera looks use canvas blend modes, not `ctx.filter`, which Safari lacks.
 - Sounds are synthesized in `src/scripts/sound.ts`, play only after a tap, and can be switched off.

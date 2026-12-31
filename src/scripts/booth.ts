@@ -1,5 +1,6 @@
 // The photo booth. Pictures are made on this device only: nothing here sends, uploads or stores one.
 // Keep it that way. Most people who open this page are children.
+import { shower } from './fx';
 import { C } from './draw';
 import { paint, lands, thumb } from './booth/props';
 import { films, body } from './booth/cameras';
@@ -254,6 +255,7 @@ snap.addEventListener('click', async () => {
   print();
   show('result');
   $('#result-title').focus({ preventScroll: true });
+  shower();
   $('#booth-top').scrollIntoView({ block: 'start' });
 });
 

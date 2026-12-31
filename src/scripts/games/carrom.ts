@@ -1,6 +1,7 @@
 // Carrom on a board drawn to the official proportions, with slightly larger pieces so they are easy to see on a phone.
 // A quick board: six coins each. The queen counts as one of yours. First to six wins.
-import { $, $$, sharp, at, best, type Game } from './kit';
+import { $, $$, sharp, at, best, buzz, report, type Game } from './kit';
+import { petals, word } from '../fx';
 import { C, flower } from '../draw';
 import { sound } from '../sound';
 
@@ -25,7 +26,9 @@ export async function init(): Promise<Game> {
   const canvas = $<HTMLCanvasElement>('#carrom-board'), slide = $<HTMLInputElement>('#carrom-slide'), say = $('#carrom-say');
   let discs = rack(), striker = disc('striker', SIZE / 2, SIZE - LINE), turn = 0, two = false, score = [0, 0], potted: Kind[] = [];
   let state: 'aim' | 'rolling' | 'thinking' | 'over' = 'aim', angle = -Math.PI / 2, power = 0, pull: { x: number; y: number } | null = null, keys = false;
-  let frame = 0, last = 0, timer = 0;
+  let frame = 0, last = 0, timer = 0, skill = 1, trail: [number, number][] = [];
+  /** How far off the computer aims, by level. */
+  const SHAKE = [0, 0.2, 0.06, 0.012];
   const kindOf = (p: number): Kind => (p ? 'dark' : 'light');
   const who = (p: number) => (two ? `Player ${p + 1}` : p ? 'The computer' : 'You');
   const baseline = () => (turn ? LINE : SIZE - LINE);
@@ -79,6 +82,8 @@ export async function init(): Promise<Game> {
   function draw() {
     c.drawImage(board, 0, 0, ALL, ALL);
     c.save(); c.translate(EDGE, EDGE);
+    trail.forEach(([x, y], i) => { c.globalAlpha = (i / trail.length) * 0.3; c.fillStyle = '#2f6fd0'; c.beginPath(); c.arc(x, y, STRIKER * (0.3 + 0.6 * (i / trail.length)), 0, 7); c.fill(); });
+    c.globalAlpha = 1;
     if (state === 'aim' && power > 0) {
       const to = reach();
       c.strokeStyle = C.ink; c.lineWidth = 4; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(striker.x, striker.y); c.lineTo(to.x, to.y); c.stroke(); c.setLineDash([]);
@@ -100,7 +105,7 @@ export async function init(): Promise<Game> {
       if (!v) continue;
       const k = Math.max(0, v - SLOW * STEP) / v;
       d.vx *= k; d.vy *= k; d.x += d.vx * STEP; d.y += d.vy * STEP;
-      if (pockets.some(([x, y]) => Math.hypot(d.x - x, d.y - y) < POCKET * 0.86)) { d.in = 0.001; d.vx = d.vy = 0; potted.push(d.kind); sound.drop(); continue; }
+      if (pockets.some(([x, y]) => Math.hypot(d.x - x, d.y - y) < POCKET * 0.86)) { d.in = 0.001; d.vx = d.vy = 0; potted.push(d.kind); sound.drop(); buzz(25); celebrate(d); continue; }
       const near = pockets.some(([x, y]) => Math.hypot(d.x - x, d.y - y) < POCKET + d.r * 0.4);
       if (near) continue; // the frame opens at the pocket
       if (d.x < d.r || d.x > SIZE - d.r) { d.x = Math.max(d.r, Math.min(SIZE - d.r, d.x)); if (Math.abs(d.vx) > 60) sound.knock(0.3); d.vx *= -0.78; }
@@ -117,12 +122,19 @@ export async function init(): Promise<Game> {
       if (v > 90) sound.knock(Math.min(1, v / 1500));
     }
   }
+  function celebrate(d: Disc) {
+    if (d.kind === 'striker') return;
+    const r = canvas.getBoundingClientRect(), x = r.left + ((d.x + EDGE) / ALL) * r.width, y = r.top + ((d.y + EDGE) / ALL) * r.height;
+    petals(x, y, d.kind === 'queen' ? 34 : 14); if (d.kind === 'queen') word('Queen!', x + (d.x < SIZE / 2 ? 70 : -70), y, 44);
+  }
   function loop(now: number) {
     frame = 0;
     const steps = Math.min(24, Math.round((now - last) / 1000 / STEP)); // a stall slows the shot down, never skips part of it
     last = now;
     for (let i = 0; i < steps; i++) physics();
     for (const d of [...discs, striker]) if (d.in) d.in += steps * STEP * 5;
+    if (!striker.in && Math.hypot(striker.vx, striker.vy) > 120) trail.push([striker.x, striker.y]); else trail.shift();
+    if (trail.length > 16) trail.shift();
     draw();
     if ([striker, ...discs].some((d) => (d.in && d.in < 1) || (!d.in && (d.vx || d.vy)))) frame = requestAnimationFrame(loop); else settle();
   }
@@ -142,7 +154,7 @@ export async function init(): Promise<Game> {
     slide.disabled = state !== 'aim'; $<HTMLButtonElement>('#carrom-shoot').disabled = state !== 'aim';
   }
   function settle() {
-    discs = discs.filter((d) => !d.in);
+    discs = discs.filter((d) => !d.in); trail = [];
     const mine = kindOf(turn), foul = potted.includes('striker'), own = potted.filter((k) => k === mine).length, queen = potted.includes('queen'), given = potted.filter((k) => k === kindOf(1 - turn)).length;
     score[turn] += own; score[1 - turn] += given; if (queen) score[turn]++;
     let words = queen ? 'The queen! She counts as one.' : own ? `${who(turn)} potted ${own === 1 ? 'one' : own}.` : given ? 'That was the other side’s coin.' : '';
@@ -152,7 +164,7 @@ export async function init(): Promise<Game> {
     if (won >= 0) {
       state = 'over'; power = 0; show(); draw();
       say.textContent = `${two || won ? who(won) + ' won' : 'You won'}, ${Math.max(...score)} to ${Math.min(...score)}.`;
-      if (!two && !won) { best.set('carrom', (best.get('carrom') ?? 0) + 1); showBest(); }
+      if (!two && !won) { best.set('carrom', (best.get('carrom') ?? 0) + 1); showBest(); say.textContent += report('carrom', skill).words; }
       if (two || !won) sound.win(); else sound.bad();
       return;
     }
@@ -192,13 +204,15 @@ export async function init(): Promise<Game> {
     }
     if (top === -1e9) { const t = discs.find((d) => d.kind === 'dark') ?? discs[0]; plan = { x: SIZE / 2 + (Math.random() - 0.5) * REACH, a: 0, p: 0.75 }; plan.a = Math.atan2(t.y - LINE, t.x - plan.x); }
     place(plan.x);
-    angle = plan.a + (Math.random() + Math.random() - 1) * 0.055; power = plan.p;
+    angle = plan.a + (Math.random() + Math.random() - 1) * SHAKE[skill]; power = plan.p;
     draw();
     timer = window.setTimeout(shoot, 650);
   }
   function start() {
     cancelAnimationFrame(frame); clearTimeout(timer); frame = 0;
-    two = $<HTMLInputElement>('[name=carrom-mode]:checked').value === 'two';
+    const mode = $<HTMLInputElement>('[name=carrom-mode]:checked').value;
+    two = mode === 'two'; if (!two) skill = Number(mode);
+    trail = [];
     discs = rack(); score = [0, 0]; potted = []; turn = 0; slide.value = '0';
     ready(two ? 'Player 1 plays the light coins, player 2 the dark ones.' : 'You play the light coins.');
   }

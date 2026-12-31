@@ -1,4 +1,5 @@
-import { $, $$, best, count, districts, type Game } from './kit';
+import { $, $$, best, buzz, count, districts, offerCard, report, type Game } from './kit';
+import { petals, word } from '../fx';
 import { DESIGNS, sample } from '../rickart';
 import { sound } from '../sound';
 
@@ -16,18 +17,22 @@ export async function init(): Promise<Game> {
         bell.style.setProperty('--full', String(r.bell));
         bell.disabled = r.bell < 1;
         stage.dataset.time = ['day', 'dusk', 'night', 'dusk'][r.districts % 4];
+        const times = $('#rush-times'), at = game?.where() ?? { x: 0, y: 0 };
+        if (times.dataset.x !== String(r.times)) { times.dataset.x = String(r.times); $('#rush-times b').textContent = String(r.times); if (r.times > 1) word(`×${r.times}`, at.x + 70, at.y - 40, 48, '#fffaf0'); }
         const now = performance.now();
         if (why === 'flower') { streak = now - last < 600 ? streak + 1 : 0; last = now; sound.pick(streak); }
-        if (why === 'student' || why === 'district') sound.good();
+        if (why === 'student') { sound.good(); petals(at.x, at.y, 7, 0.7); word(`+${10 * r.times}`, at.x, at.y - 24); }
+        if (why === 'district') { sound.good(); petals(at.x, at.y - 60, 26); word(districts.find((d) => d.bn === r.place)?.name ?? '', at.x, at.y - 90, 52, '#fffaf0'); }
+        if (why === 'cha') { sound.good(); word('Cha! Bump mended', at.x, at.y - 40, 34); }
         if (why === 'jump') sound.jump();
         if (why === 'bell') sound.bell();
-        if (why === 'bump') { sound.bad(); stage.classList.remove('bumped'); void stage.offsetWidth; stage.classList.add('bumped'); }
+        if (why === 'bump') { sound.bad(); buzz(60); stage.classList.remove('bumped'); void stage.offsetWidth; stage.classList.add('bumped'); }
       },
       end(r) {
-        const record = r.points > (best.get('rush-points') ?? 0);
-        if (record) best.set('rush-points', r.points);
+        const { better: record, words } = report('rush', r.points);
+        offerCard('rush', String(r.points), `${count(r.students, 'student')} and ${count(r.flowers, 'flower')} picked up`);
         showBest();
-        say.textContent = `${count(r.points, 'point')}: ${count(r.students, 'student')}, ${count(r.flowers, 'flower')} and ${count(r.districts, 'district')}.${record ? ' That’s your best yet.' : ''}`;
+        say.textContent = `${count(r.points, 'point')}: ${count(r.students, 'student')}, ${count(r.flowers, 'flower')} and ${count(r.districts, 'district')}.${record ? ' That’s your best yet.' : ''}${words}`;
         cover.hidden = false;
         play.textContent = 'Play again';
         play.focus({ preventScroll: true });

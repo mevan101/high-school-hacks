@@ -1,5 +1,6 @@
 // Find the district: ten names, two tries each, only the first try scores.
-import { $, best, districts, type Game } from './kit';
+import { $, best, buzz, districts, offerCard, report, type Game } from './kit';
+import { petalsFrom, word } from '../fx';
 import { sound } from '../sound';
 
 export async function init(): Promise<Game> {
@@ -7,7 +8,7 @@ export async function init(): Promise<Game> {
   const ROUNDS = 10;
   // on a phone the smallest districts are too small to tap fairly, so they are never the question
   const fair = districts.map((_, i) => i).filter((i) => { const [a, b, c, d] = districts[i].box; return Math.min(c - a, d - b) > 46; });
-  let queue: number[] = [], round = 0, right = 0, tries = 0, on = false;
+  let queue: number[] = [], round = 0, right = 0, tries = 0, on = false, streak = 0, missed: string[] = [];
   const showBest = () => { const b = best.get('find'); $('#find-best').textContent = b === null ? '' : `Your best: ${b} out of ${ROUNDS}`; };
   showBest();
   const question = () => {
@@ -22,19 +23,20 @@ export async function init(): Promise<Game> {
     round++;
     if (round < ROUNDS) return question();
     on = false;
-    const record = right > (best.get('find') ?? -1);
-    if (record) best.set('find', right);
+    const { words } = report('find', right);
+    offerCard('find', `${right}/${ROUNDS}`, 'districts found on the map');
     showBest();
     ask.textContent = `${right} out of ${ROUNDS}`;
     $('#find-round').textContent = '';
-    note.textContent = right === ROUNDS ? 'Every single one. You could drive a rickshaw anywhere.' : right > 6 ? 'You know your way around.' : 'The map changes nothing between games, so try again.';
+    note.textContent = right === ROUNDS ? 'Every single one. You could drive a rickshaw anywhere.' : `Look again at ${missed.length > 1 ? `${missed.slice(0, -1).join(', ')} and ${missed.at(-1)}` : missed[0]}.`;
+    note.textContent += words;
     go.textContent = 'Play again';
     go.hidden = false;
     go.focus({ preventScroll: true });
   };
   go.addEventListener('click', () => {
     queue = [...fair].sort(() => Math.random() - 0.5).slice(0, ROUNDS);
-    round = right = 0;
+    round = right = streak = 0; missed = [];
     on = true;
     go.hidden = true;
     note.textContent = 'Tap it on the map. You get two tries.';
@@ -48,12 +50,12 @@ export async function init(): Promise<Game> {
     if (i === want) {
       sound.good();
       paths[i].classList.add('found');
-      if (tries === 0) right++;
+      if (tries === 0) { right++; streak++; petalsFrom(paths[i], 12); if (streak > 2) { const r = paths[i].getBoundingClientRect(); word(`${streak} in a row`, r.left + r.width / 2, r.top - 6, 34); } }
       note.textContent = tries === 0 ? `Yes, that’s ${districts[i].name}.` : `Got it. ${districts[i].name} counts only on the first try.`;
       return next();
     }
-    tries++;
-    sound.bad();
+    tries++; streak = 0; if (tries === 1) missed.push(districts[want].name);
+    sound.bad(); buzz(50);
     if (tries < 2) { note.textContent = `That’s ${districts[i].name}. One more try.`; return; }
     paths[want].classList.add('missed');
     note.textContent = `That’s ${districts[i].name}. ${districts[want].name} is the one that just turned yellow.`;

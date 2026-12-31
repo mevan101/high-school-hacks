@@ -285,8 +285,13 @@ test('find the district: ten right answers score ten', async ({ page }) => {
     await page.locator(`#find-map path[aria-label="${name}"]`).dispatchEvent('click', { detail: 1 });
   }
   await expect(page.locator('#find-ask')).toHaveText('10 out of 10');
+  await expect(page.locator('#game-find [data-flowers]')).toHaveAttribute('aria-label', '3 of 3 flowers');
+  const [card] = await Promise.all([page.waitForEvent('download'), page.locator('#game-find [data-save]').click()]);
+  expect(card.suggestedFilename()).toBe('high-school-hacks-find.png');
   await page.reload();
   await expect(page.locator('#find-best')).toHaveText('Your best: 10 out of 10');
+  await page.goto('./play/');
+  await expect(page.locator('#flower-count')).toHaveText('3 of 18 flowers');
 });
 
 test('the clock says how far off you were', async ({ page }) => {
@@ -400,6 +405,16 @@ test('leaving a game before it has loaded does not start it, and coming back doe
   await page.locator('.posters a[href="#find"]').click();
   await page.locator('#find-go').click();
   await expect(page.locator('#find-round')).toHaveText('1 of 10');
+});
+
+test('the home page opens each game on its wall', async ({ page }) => {
+  await page.goto('./');
+  const links = page.locator('.wall a');
+  await expect(links).toHaveCount(4);
+  for (const href of await links.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))) {
+    await page.goto(href);
+    await expect(page.locator(`#game-${new URL(href).hash.slice(1)}`)).toBeVisible();
+  }
 });
 
 test('every puzzle can be solved with the steps it gives', () => {

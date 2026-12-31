@@ -45,6 +45,7 @@ Every pre-register button leads to `/join/`. Students under 18 can't continue un
 | Rickshaw designs, patterns and paintings | `src/scripts/rickart.ts` |
 | Game zone | `src/pages/play.astro`, `src/scripts/play.ts`, one file per game in `src/scripts/games/` |
 | 3D for the games | `src/scripts/three/rush.ts`, `town.ts` |
+| Flowers to earn, petals | `src/data/awards.ts`, `src/scripts/fx.ts` |
 | Coding puzzle levels | `src/data/levels.ts` |
 | Photo booth | `src/pages/booth.astro`, `src/scripts/booth.ts`, `src/scripts/three/portrait.ts` |
 | Booth props, cameras, frames | `src/scripts/booth/`, names in `src/data/booth.ts` |

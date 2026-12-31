@@ -1,4 +1,5 @@
 import { DESIGNS, hood, sample } from './rickart';
+import { petalsFrom } from './fx';
 import { onTick, crossing, near, topOf, track } from './scroll';
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
@@ -16,6 +17,16 @@ document.addEventListener('keydown', (e) => {
     menuBtn.focus();
   }
 });
+
+/* The menu marks the section you are in */
+const spots = $$<HTMLAnchorElement>('#menu a[href^="#"]').map((a) => ({ a, el: $(a.getAttribute('href')!) }));
+const here = new IntersectionObserver((seen) => {
+  for (const { target, isIntersecting } of seen) {
+    const a = spots.find((s) => s.el === target)!.a;
+    if (isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+  }
+}, { rootMargin: '-45% 0px -54% 0px' });
+for (const { el } of spots) here.observe(el);
 
 /* Division switcher */
 const tabs = $$<HTMLButtonElement>('[role=tab]');
@@ -160,6 +171,7 @@ $('#download').addEventListener('click', () => {
     a.download = `high-school-hacks-${name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    petalsFrom($('#sticker-canvas'), 36, 1.4);
     $('#sticker-status').textContent = `${name} sticker downloaded.`;
   });
 });

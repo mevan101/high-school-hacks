@@ -32,6 +32,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <header class="nav">
       <a class="logo" href={home ? '#top' : base}>High School Hacks</a>
       <slot name="nav"><a class="back" href={base}>Back to the site</a></slot>
+      {home && <img class="rider" src={`${base}stills/mini.webp`} width="160" height="129" alt="" />}
     </header>
     <main id="main" tabindex="-1"><slot /></main>
     <footer>
