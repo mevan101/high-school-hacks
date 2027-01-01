@@ -258,7 +258,7 @@
   .carrom .wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 0 24px; align-items: start; }
   .carrom .game-head { grid-column: 2; grid-template-columns: 1fr auto; } .carrom .game-head .goal { grid-area: 2 / 1 / 3 / 3; } .carrom .all { grid-area: 1 / 2; }
   .carrom-grid, .carrom-grid > :first-child { display: contents; } .carrom .slide { grid-area: 2 / 2; margin: 0 0 8px; } .carrom-side { grid-area: 3 / 2; } .carrom .says { margin-top: 8px; min-height: 0; }
-  #carrom-board { grid-area: 1 / 1 / 4; position: sticky; top: calc(var(--bar) + 8px); width: calc(100svh - var(--bar) - 18px); }
+  #carrom-board { grid-area: 1 / 1 / 4; position: sticky; top: calc(var(--bar) + 8px); width: min(44vw, calc(100svh - var(--bar) - 18px)); }
   .steer { position: relative; z-index: 1; grid-template-columns: auto auto 1fr auto auto; margin: -62px 12px 0; pointer-events: none; } .steer .btn { min-height: 50px; min-width: 76px; pointer-events: auto; } .steer .bell { grid-column: 4; }
   .rush-stage:has(.cover:not([hidden])) + .steer { visibility: hidden; }
   .booth-result { grid-template-columns: auto minmax(0, 1fr); gap: 0 28px; } #strip { position: sticky; top: calc(var(--bar) + 10px); width: auto; max-width: 46vw; height: auto; max-height: calc(100svh - var(--bar) - 28px); } #strip[data-layout='square'], #strip[data-layout='card'] { width: auto; }
