@@ -5,6 +5,7 @@ interface Bit { x: number; y: number; vx: number; vy: number; turn: number; spin
 let bits: Bit[] = [], frame = 0, last = 0, canvas: HTMLCanvasElement | undefined;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => { try { return quiet.matches || sessionStorage.getItem('calm') === '1'; } catch { return quiet.matches; } };
+const FACE = '"Anek Latin Variable", "Anek Bangla Variable", sans-serif';
 const PETALS = [C.orange, C.yolk, C.pink, C.orange, C.white];
 
 function loop(now: number) {
@@ -20,7 +21,7 @@ function loop(now: number) {
     if (b.text) {
       b.vy *= Math.exp(-dt * 2.4);
       const s = Math.min(1, b.age / 0.12);
-      c.font = `800 ${b.size * (0.6 + 0.4 * s)}px "Anek Latin Variable", "Anek Bangla Variable", sans-serif`;
+      c.font = `800 ${b.size * (0.6 + 0.4 * s)}px ${FACE}`;
       c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = b.size * 0.24; c.strokeStyle = C.ink; c.fillStyle = b.color;
       c.strokeText(b.text, b.x, b.y); c.fillText(b.text, b.x, b.y);
       continue;
@@ -62,6 +63,11 @@ export function shower() {
 export function word(text: string, x: number, y: number, size = 30, color = C.yolk) {
   if (calm()) return;
   bits = bits.filter((b) => !b.text || b.age > 0.12 || Math.abs(b.x - x) > 60);
-  bits.push({ x, y, vx: 0, vy: -150, turn: 0, spin: 0, size, age: 0, life: size > 40 ? 1.5 : 0.8, color, text });
+  const life = size > 40 ? 1.5 : 0.8;
   wake();
+  // the whole word stays on the screen, outline included
+  const c = canvas!.getContext('2d')!;
+  c.font = `800 ${size}px ${FACE}`;
+  const wide = c.measureText(text).width + size * 0.24, fit = Math.min(1, (innerWidth - 16) / wide), half = (wide * fit) / 2 + 8;
+  bits.push({ x: Math.max(half, Math.min(innerWidth - half, x)), y, vx: 0, vy: -150, turn: 0, spin: 0, size: size * fit, age: 0, life, color, text });
 }

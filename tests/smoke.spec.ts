@@ -378,7 +378,7 @@ test('the game zone opens one game at a time and the back button returns', async
     await page.locator(`.posters a[href="#${id}"]`).click();
     expect(loads, 'the page never reloads by itself').toBe(1);
     // a machine without a graphics chip freezes for seconds while a 3D game starts
-    await expect(page.locator(`#game-${id} h2`)).toBeFocused({ timeout: 20000 });
+    await expect(page.locator(`#game-${id} h1`)).toBeFocused({ timeout: 20000 });
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
     await page.goBack();
@@ -517,4 +517,480 @@ test('every rickshaw design repaints the sticker', async ({ page }) => {
   const seen = new Set<string>();
   for (const d of await page.locator('.design').all()) { await d.click(); seen.add(await page.locator('#sticker-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL())); }
   expect(seen.size).toBe(8);
+});
+
+const slowCamera = () => {
+  const streams: MediaStream[] = [];
+  Object.assign(window, { streams });
+  navigator.mediaDevices.getUserMedia = async () => {
+    await new Promise((r) => setTimeout(r, 400));
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 640; c.height = 480;
+    setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 80% 60%)`; g.fillRect(0, 0, 640, 480); }, 60);
+    const s = c.captureStream(15);
+    streams.push(s);
+    return s;
+  };
+};
+
+test.describe('camera', () => {
+  const live = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { streams: MediaStream[] }).streams.map((s) => s.getTracks()[0].readyState));
+
+  test('tapping the camera button twice never leaves a camera on', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.evaluate(() => { const b = document.querySelector<HTMLElement>('#use-camera')!; b.click(); b.click(); });
+    await expect(page.locator('#step-booth')).toBeVisible();
+    await expect.poll(async () => (await live(page)).sort()).toEqual(['ended', 'live']);
+    await page.locator('#leave').click();
+    expect(await live(page)).toEqual(['ended', 'ended']);
+  });
+
+  test('choosing peg people while the camera is being asked for keeps the camera off', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.evaluate(() => { document.querySelector<HTMLElement>('#use-camera')!.click(); document.querySelector<HTMLElement>('#use-pegs')!.click(); });
+    await expect.poll(() => live(page)).toEqual(['ended']);
+    await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
+    expect(await page.locator('.pegs-only').first().evaluate((e: HTMLElement) => e.hidden)).toBe(false);
+  });
+
+  test('a camera that stops by itself says so', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.locator('#use-camera').click();
+    await expect(page.locator('#step-booth')).toBeVisible();
+    await page.evaluate(() => { (window as unknown as { streams: MediaStream[] }).streams[0].getTracks()[0].dispatchEvent(new Event('ended')); });
+    await expect(page.locator('#start-status')).toContainText('The camera stopped');
+    expect(await live(page)).toEqual(['ended']);
+  });
+});
+
+test('fuchka: leaving just after serving someone does not lose the next customer', async ({ page }) => {
+  await page.goto('./play/#fuchka');
+  await page.locator('#fuchka-go').click();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const order = [...document.querySelectorAll('#fuchka-order li')].map((li) => li.textContent);
+    for (const item of order) document.querySelector<HTMLElement>(`[data-item="${item}"]`)!.click();
+    location.hash = '#clock';
+  });
+  await expect(page.locator('#fuchka-plates')).toHaveText('1');
+  await expect(page.locator('#game-clock')).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { location.hash = '#fuchka'; });
+  await page.locator('#fuchka-go').click();
+  await expect(page.locator('#fuchka-order .done')).toHaveCount(0);
+  await expect(page.locator('#fuchka-order li').first()).toBeVisible();
+});
+
+test('the clock hears the keyboard after a finger slides off, and leaving resets it', async ({ page }) => {
+  await page.goto('./play/#clock');
+  const go = page.locator('#clock-go');
+  await expect(go).toBeEnabled();
+  await expect(page.locator('.clock-grid')).not.toHaveAttribute('inert', '');
+  await go.hover();
+  await page.mouse.down();
+  await expect(go).toHaveText('Stop!');
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await go.press('Enter');
+  await expect(go).toHaveText('Try again');
+  await go.press('Enter');
+  await expect(go).toHaveText('Stop!');
+  await page.evaluate(() => { location.hash = '#find'; });
+  await expect(go).toHaveText('Start');
+  await expect(page.locator('#clock-note')).toHaveText('');
+});
+
+test('carrom waits while you are away and carries on when you return', async ({ page }) => {
+  await page.goto('./play/#carrom');
+  await expect(page.locator('.carrom-grid')).not.toHaveAttribute('inert', '');
+  await page.locator('#carrom-board').press('Enter');
+  await page.evaluate(() => { location.hash = '#clock'; });
+  await expect(page.locator('#game-clock')).toBeVisible();
+  const said = await page.locator('#carrom-say').textContent();
+  await page.waitForTimeout(3500);
+  await expect(page.locator('#carrom-say')).toHaveText(said!);
+  await page.evaluate(() => { location.hash = '#carrom'; });
+  await expect(page.locator('#carrom-say')).not.toHaveText(said!, { timeout: 15000 });
+});
+
+test('find the district: the name and the whole map fit together on a phone, either way up', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/');
+    await page.goto('./play/#find');
+    await page.locator('#find-go').click();
+    await page.waitForTimeout(300);
+    const [map, name] = [(await page.locator('#find-map').boundingBox())!, (await page.locator('#find-ask').boundingBox())!];
+    expect(map.y, `map top at ${width}`).toBeGreaterThanOrEqual(60);
+    expect(map.y + map.height, `map bottom at ${width}`).toBeLessThanOrEqual(height);
+    expect(name.y, `name at ${width}`).toBeGreaterThanOrEqual(60);
+    expect(name.y + name.height).toBeLessThanOrEqual(height);
+  }
+});
+
+test('on a sideways phone a game fits the screen when it starts and when you come back to it', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./play/#fuchka');
+  await expect(page.locator('#game-fuchka [inert]')).toHaveCount(0);
+  await page.evaluate(() => { scrollTo(0, 18); document.querySelector<HTMLButtonElement>('#fuchka-go')!.click(); }); // the fillings fit from here, the order does not
+  const fits = async () => { for (const part of ['#fuchka-time', '#fuchka-order', '[data-item=Potato]', '[data-item=Tok]']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 }); };
+  await fits();
+  const go = (id: string) => page.evaluate((h) => { location.hash = h; }, id);
+  await go('');
+  await expect(page.locator('#hall')).toBeVisible();
+  await go('fuchka');
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await fits();
+  await expect(page.locator('#fuchka-say')).not.toHaveText('Paused.');
+  await go('find');
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-map')).toBeInViewport({ ratio: 0.99 });
+  await go('');
+  await expect(page.locator('#hall')).toBeVisible();
+  await go('find');
+  await expect(page.locator('#find-map')).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator('#find-ask')).toBeInViewport({ ratio: 1 });
+  await go('drive');
+  await expect(page.locator('#game-drive [inert]')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('#drive-go')).toBeInViewport({ ratio: 1 });
+});
+
+test('the booth never scrolls sideways on a narrow phone', async ({ page }) => {
+  for (const width of [320, 344, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto('./booth/');
+    await page.locator('#use-pegs').click();
+    await expect(page.locator('#step-booth')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('a retake that cannot start the camera keeps the strip you already have', async ({ page }) => {
+  await page.addInitScript(slowCamera);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('busy', 'NotReadableError')); });
+  for (let i = 0; i < 2; i++) {
+    await page.locator('#again').click();
+    await expect(page.locator('#save-status')).toContainText('The camera didn’t start');
+    await expect(page.locator('#strip')).toBeVisible();
+  }
+  const saved = page.waitForEvent('download');
+  await page.locator('#save').click();
+  await saved;
+});
+
+test('a new round takes back the last round’s score card', async ({ page }) => {
+  await page.goto('./play/#clock');
+  const save = page.locator('#game-clock [data-save]'), button = page.locator('#clock-go');
+  await expect(page.locator('#game-clock [inert]')).toHaveCount(0);
+  await button.click();
+  await button.click();
+  await expect(save).toBeVisible();
+  await button.click();
+  await expect(save).toBeHidden();
+  await button.click();
+  await expect(save).toBeVisible();
+});
+
+/** A camera whose picture is red on its left half and blue on its right. */
+const twoTone = () => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 640; c.height = 480;
+    setInterval(() => { g.fillStyle = '#f00'; g.fillRect(0, 0, 320, 480); g.fillStyle = '#00f'; g.fillRect(320, 0, 320, 480); }, 60);
+    return c.captureStream(15);
+  };
+};
+const pixel = (sel: string, x: number, y: number) => `(() => { const c = document.querySelector('${sel}'); return [...c.getContext('2d').getImageData(c.width * ${x}, c.height * ${y}, 1, 1).data].slice(0, 3); })()`;
+
+test('the booth mirrors the live picture but prints it the right way round', async ({ page }) => {
+  await page.addInitScript(twoTone);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  await expect.poll(async () => (await page.evaluate<number[]>(pixel('#view', 0.2, 0.5)))[2]).toBeGreaterThan(200);
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20000 });
+  expect((await page.evaluate<number[]>(pixel('#strip', 0.25, 0.2)))[0]).toBeGreaterThan(200);
+  expect((await page.evaluate<number[]>(pixel('#strip', 0.75, 0.2)))[2]).toBeGreaterThan(200);
+});
+
+test('the booth countdown can be stopped, and one photo can be taken again without losing the strip', async ({ page }) => {
+  await page.addInitScript(twoTone);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const snap = page.locator('#snap'), count = page.locator('#count');
+  await snap.click();
+  await expect(count).toHaveText('3');
+  await snap.click();
+  await expect(count).toBeEmpty();
+  await expect(snap).toHaveText('Take three photos');
+  await snap.click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20000 });
+  const print = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#strip')!.toDataURL()), before = await print();
+
+  await page.getByRole('button', { name: 'Photo 2' }).click();
+  await expect(snap).toHaveText('Take photo 2 again');
+  await page.locator('#leave').click();
+  await expect(page.locator('#step-result')).toBeVisible();
+  expect(await print()).toBe(before);
+
+  await page.getByRole('button', { name: 'Photo 2' }).click();
+  await page.getByText('Props', { exact: true }).click();
+  await page.locator('[data-prop]').first().click();
+  await snap.click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 15000 });
+  const row = (y: number) => page.evaluate(async ([a, at]) => {
+    const old = new Image(); old.src = a as string; await old.decode();
+    const c = document.querySelector<HTMLCanvasElement>('#strip')!, o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d')!.drawImage(old, 0, 0);
+    const cut = (k: HTMLCanvasElement) => k.getContext('2d')!.getImageData(60, c.height * (at as number), 600, 300).data, p = cut(c), q = cut(o);
+    return p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 60 ? 1 : 0), 0);
+  }, [before, y] as const);
+  expect(await row(0.15)).toBe(0);
+  expect(await row(0.42)).toBeGreaterThan(500);
+});
+
+test('on a sideways phone the whole carrom board, the striker slider and the score fit together', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./play/#carrom');
+  await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+  for (const id of ['#carrom-board', '#carrom-slide', '#carrom-say']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+});
+
+test('rickshaw rush: eighteen flowers fill the bell, it rings once, and Pause works by touch', async ({ page }) => {
+  test.setTimeout(120000);
+  // with this, every row opens the right-hand lane and lines it with flowers
+  await page.addInitScript(() => { Math.random = () => 0.99; });
+  await page.setViewportSize({ width: 480, height: 640 });
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  await page.keyboard.press('ArrowRight');
+  const bell = page.locator('#rush-bell');
+  await expect(bell).toBeDisabled();
+  // the flowers can be seen, not only collected: orange on the grey road, in the lane they fill
+  await expect.poll(async () => {
+    const shot = (await page.locator('#rush-canvas').screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      const i = new Image(); i.src = `data:image/png;base64,${data}`; await i.decode();
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+      const g = c.getContext('2d')!; g.drawImage(i, 0, 0);
+      const d = g.getImageData(i.width * 0.53, i.height * 0.3, i.width * 0.12, i.height * 0.25).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k] > 190 && d[k + 1] > 70 && d[k + 1] < 200 && d[k + 2] < 90) n++;
+      return n;
+    }, shot);
+  }, { timeout: 20000 }).toBeGreaterThan(40);
+  await expect(bell).toBeEnabled({ timeout: 80000 });
+  await bell.click();
+  await expect(bell).toBeDisabled();
+  await page.locator('#rush-pause').click();
+  await expect(page.locator('#rush-say')).toHaveText('Paused.');
+  await expect(page.locator('#rush-pause')).toBeHidden();
+  await expect(page.locator('#rush-play')).toBeFocused();
+});
+
+test('the booth switches between two webcams that do not say which way they face', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { opened: string[]; gone: string };
+    w.opened = [];
+    w.gone = '';
+    const ids = ['desk', 'lid'];
+    navigator.mediaDevices.enumerateDevices = async () => ids.map((deviceId) => ({ deviceId, kind: 'videoinput', label: deviceId, groupId: '' }) as MediaDeviceInfo);
+    navigator.mediaDevices.getUserMedia = async (ask) => {
+      const want = ((ask?.video as MediaTrackConstraints).deviceId as ConstrainDOMStringParameters | undefined)?.exact as string | undefined, id = want ?? 'desk', c = document.createElement('canvas');
+      if (id === w.gone) throw new DOMException('', 'OverconstrainedError');
+      w.opened.push(id);
+      c.width = 640; c.height = 480;
+      setInterval(() => c.getContext('2d')!.fillRect(0, 0, 640, 480), 60);
+      const s = c.captureStream(15);
+      s.getVideoTracks()[0].getSettings = () => ({ deviceId: id });
+      return s;
+    };
+  });
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const other = page.locator('#turn-round'), opened = () => page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  await other.click();
+  await expect.poll(opened).toEqual(['desk', 'lid']);
+  await other.click();
+  await expect.poll(opened).toEqual(['desk', 'lid', 'desk']);
+  await expect(other).toBeVisible();
+  // the second webcam is unplugged: the booth says so, and the next try opens the one that is left
+  await page.evaluate(() => { (window as unknown as { gone: string }).gone = 'lid'; });
+  await other.click();
+  await expect(page.locator('#start-status')).toContainText('didn’t start');
+  await page.locator('#use-camera').click();
+  await expect.poll(opened).toEqual(['desk', 'lid', 'desk', 'desk']);
+  await expect(page.locator('#step-booth')).toBeVisible();
+  await page.locator('#leave').click();
+  await page.locator('#use-pegs').click();
+  await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
+  await expect(other).toBeHidden();
+});
+
+test('the carrom header stays on screen in short windows', async ({ page }) => {
+  for (const [width, height] of [[640, 560], [640, 360], [667, 375], [740, 540], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/#carrom');
+    await page.reload();
+    await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+    for (const e of await page.locator('#game-carrom .game-head :is(h1, a, button):visible').all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width, `${width}x${height}`).toBeLessThanOrEqual(width);
+      expect(await e.evaluate((n) => n.scrollWidth - n.clientWidth), `${width}x${height}`).toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator('#carrom-board')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/carrom-${width}x${height}.png` });
+  }
+});
+
+test('rickshaw rush: one fast swipe crosses two lanes and a short one crosses one', async ({ page }) => {
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  const side = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#rush-canvas')!.dataset.lane);
+  const swipe = async (by: number) => {
+    const b = (await page.locator('#rush-canvas').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + by, y); await page.mouse.up();
+  };
+  await swipe(-60);
+  expect(await side()).toBe('0');
+  await swipe(200);
+  expect(await side()).toBe('2');
+  await swipe(-60);
+  expect(await side()).toBe('1');
+});
+
+test('a retake cut short keeps the strip, every layout fits small screens, and throwing it away starts fresh', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.addInitScript(twoTone);
+  await page.addInitScript(() => {
+    const ask = navigator.mediaDevices.getUserMedia, w = window as unknown as { track: MediaStreamTrack };
+    navigator.mediaDevices.getUserMedia = async (c) => { const s = await ask.call(navigator.mediaDevices, c); w.track = s.getTracks()[0]; return s; };
+  });
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const snap = page.locator('#snap'), result = page.locator('#step-result'), said = page.locator('#save-status');
+  await snap.click();
+  await expect(result).toBeVisible({ timeout: 20000 });
+  const print = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#strip')!.toDataURL()), before = await print();
+
+  await page.getByRole('button', { name: 'Photo 1' }).click();
+  await snap.click();
+  await expect(page.locator('#count')).toHaveText('3');
+  await page.evaluate(() => (window as unknown as { track: MediaStreamTrack }).track.dispatchEvent(new Event('ended')));
+  await expect(result).toBeVisible();
+  await expect(said).toContainText('The camera stopped');
+  await page.getByRole('button', { name: 'Photo 1' }).click();
+  await expect(page.locator('#step-booth')).toBeVisible();
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(result).toBeVisible();
+  await expect(said).toContainText('turned off');
+  expect(await page.evaluate(() => (window as unknown as { track: MediaStreamTrack }).track.readyState)).toBe('ended');
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
+  await page.waitForTimeout(3500);
+  expect(await print()).toBe(before);
+
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const i of [0, 1, 2]) {
+      await page.locator('[name=layout]').nth(i).check({ force: true });
+      const m = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#strip')!; return { skew: (c.offsetWidth / c.offsetHeight) / (c.width / c.height), over: document.documentElement.scrollWidth - innerWidth }; });
+      expect(Math.abs(m.skew - 1), `layout ${i} at ${width}x${height}`).toBeLessThan(0.02);
+      expect(m.over, `layout ${i} at ${width}x${height}`).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.locator('#start-over').click();
+  await page.locator('#use-camera').click();
+  await expect(snap).toHaveText('Take three photos');
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('lifting one finger after a pinch leaves the prop where it is, and the other finger still drags it', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+        setInterval(() => { const g = c.getContext('2d')!; g.fillStyle = '#00f'; g.fillRect(0, 0, 640, 480); }, 60);
+        return c.captureStream(15);
+      };
+    });
+    await page.goto('./booth/');
+    await page.locator('#use-camera').click();
+    await page.getByText('Props', { exact: true }).click();
+    await page.locator('[data-prop]').first().click();
+    await page.locator('#view').scrollIntoViewIfNeeded();
+    const middle = () => page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('#view')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0, x = 0, y = 0;
+      for (let i = 0; i < d.length; i += 16) if (d[i] > 120) { n++; x += (i / 4) % c.width; y += Math.floor(i / 4 / c.width); }
+      return { x: x / n, y: y / n };
+    });
+    await page.waitForTimeout(400);
+    const b = (await page.locator('#view').boundingBox())!, at = await middle(), k = b.width / 960;
+    const cx = b.x + at.x * k, cy = b.y + at.y * k;
+    // the browser's own touch emulation can't lift one finger of two, so the events are sent by hand
+    await page.evaluate(() => { document.querySelector('#view')!.setPointerCapture = () => {}; });
+    const finger = async (type: string, pointerId: number, x: number) => {
+      await page.evaluate(([t, id, px, py]) => document.querySelector('#view')!.dispatchEvent(new PointerEvent(t as string, { pointerId: id as number, clientX: px as number, clientY: py as number, bubbles: true })), [type, pointerId, x, cy] as const);
+      await page.waitForTimeout(150);
+    };
+    await finger('pointerdown', 1, cx);
+    await finger('pointerdown', 2, cx + 40);
+    await finger('pointermove', 2, cx + 55);
+    const pinched = await middle();
+    await finger('pointerup', 1, cx);
+    const lifted = await middle();
+    expect(Math.hypot(lifted.x - pinched.x, lifted.y - pinched.y)).toBeLessThan(8);
+    await finger('pointermove', 2, cx + 25);
+    const dragged = await middle();
+    expect(Math.abs(dragged.x - lifted.x + 30 / k)).toBeLessThan(14);
+    await finger('pointerup', 2, cx + 25);
+    await page.locator('#remove').click();
+    await expect(page.locator('#view')).toBeFocused();
+  });
+});
+
+test('floating words stay on a phone screen, and full-screen carrom shows the whole board on a sideways phone', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => {
+    Math.random = () => 0.99;
+    const w = window as unknown as { words: { text: string; left: number; right: number }[] }, fill = CanvasRenderingContext2D.prototype.fillText;
+    w.words = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+      if (this.canvas.className === 'fx') { const half = this.measureText(text).width / 2; w.words.push({ text, left: x - half, right: x + half }); }
+      fill.call(this, text, x, y);
+    };
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  await page.keyboard.press('ArrowRight');
+  const words = () => page.evaluate(() => (window as unknown as { words: { text: string; left: number; right: number }[] }).words);
+  await expect.poll(async () => (await words()).some((w) => /^[A-Z][a-z]{3}/.test(w.text)), { timeout: 50000 }).toBe(true);
+  await page.waitForTimeout(500);
+  for (const w of await words()) { expect(w.left, w.text).toBeGreaterThanOrEqual(0); expect(w.right, w.text).toBeLessThanOrEqual(320); }
+
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/#carrom');
+    await page.reload();
+    await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+    await page.locator('#game-carrom [data-full]').click();
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    await expect(page.locator('#carrom-board')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/full-${width}.png` });
+    await page.evaluate(() => document.exitFullscreen());
+  }
+  await page.goto('./play/#rush');
+  await page.reload();
+  await page.locator('#rush-play:not([disabled])').waitFor({ timeout: 30000 });
+  await page.locator('#game-rush [data-full]').click();
+  await page.locator('#rush-play').click();
+  for (const id of ['[data-steer="-1"]', '#rush-jump', '#rush-bell', '[data-steer="1"]']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/full-rush.png' });
 });

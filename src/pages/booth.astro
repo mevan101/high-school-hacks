@@ -39,6 +39,7 @@ const skin = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
         <div class="booth-controls">
           <div class="ctas">
             <button class="btn btn-main" id="snap" type="button">Take three photos</button>
+            <button class="btn" id="turn-round" type="button" hidden>Switch camera</button>
             <button class="btn" id="leave" type="button">Leave the booth</button>
           </div>
           <p id="booth-status" role="status"></p>
@@ -57,6 +58,7 @@ const skin = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
             <label class="choice pegs-only"><input type="radio" name="tab" value="team" /><span>Team</span></label>
           </fieldset>
           <div data-panel="camera">
+            <fieldset class="timer"><legend>Countdown</legend>{[3, 10].map((s, i) => <label class="choice"><input type="radio" name="timer" value={s} checked={i === 0} /><span>{s} seconds</span></label>)}</fieldset>
             <fieldset class="pics wide"><legend class="sr">Camera</legend>{cameras.map(([id, n], i) => <label class="pic"><input type="radio" name="camera" value={id} checked={i === 0} /><canvas width="220" height="188" aria-hidden="true"></canvas><span>{n}</span></label>)}</fieldset>
           </div>
           <div data-panel="props" hidden>
@@ -85,19 +87,20 @@ const skin = ['#e0a968', '#cf9259', '#b9774a', '#98603a'];
         <canvas id="strip" role="img" aria-label="Your three photos in a painted frame"></canvas>
         <div>
           <h2 id="result-title" tabindex="-1">Here’s your picture</h2>
+          <div class="ctas">
+            <button class="btn btn-main" id="save" type="button">Save the picture</button>
+            <button class="btn" id="again" type="button">Take all three again</button>
+            <button class="btn" id="start-over" type="button">Throw it away</button>
+          </div>
+          <p id="save-status" role="status"></p>
+          <p>It’s only on this page until you save it. Ask everyone in the photo before you share it.</p>
+          <fieldset><legend>Take just one again</legend>{[0, 1, 2].map((i) => <button class="btn" type="button" data-redo={i}>Photo {i + 1}</button>)}</fieldset>
           <div class="field">
             <label for="booth-district">District</label>
             <select id="booth-district">{districts.map((d, i) => <option value={i} selected={d.name === 'Dhaka'}>{d.name}</option>)}</select>
           </div>
           <fieldset><legend>Shape</legend>{layouts.map(([id, n], i) => <label class="choice"><input type="radio" name="layout" value={id} checked={i === 0} /><span>{n}</span></label>)}</fieldset>
           <fieldset class="pics"><legend>Frame</legend>{frames.map(([id, n], i) => <label class="pic"><input type="radio" name="frame" value={id} checked={i === 0} /><canvas width="160" height="160" aria-hidden="true"></canvas><span>{n}</span></label>)}</fieldset>
-          <div class="ctas">
-            <button class="btn btn-main" id="save" type="button">Save the picture</button>
-            <button class="btn" id="again" type="button">Take it again</button>
-            <button class="btn" id="start-over" type="button">Throw it away</button>
-          </div>
-          <p id="save-status" role="status"></p>
-          <p>It’s only on this page until you save it. Ask everyone in the photo before you share it.</p>
         </div>
       </div>
     </div>

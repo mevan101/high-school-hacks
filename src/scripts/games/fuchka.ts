@@ -1,5 +1,5 @@
 // The fuchka stall. Fill each shell in the order the customer says it; later customers say it only once.
-import { $, $$, best, buzz, count, offerCard, report, sharp, type Game } from './kit';
+import { $, $$, best, buzz, count, dropCard, offerCard, report, sharp, shuffle, type Game } from './kit';
 import { petals, word } from '../fx';
 import { C, flower } from '../draw';
 import { sound } from '../sound';
@@ -23,7 +23,7 @@ const PEOPLE = [[C.pink, C.yolk, '#cf9259', 1], [C.teal, '#1c1512', '#b9774a', 0
 
 export async function init(): Promise<Game> {
   const canvas = $<HTMLCanvasElement>('#fuchka-canvas'), list = $('#fuchka-order'), say = $('#fuchka-say'), go = $<HTMLButtonElement>('#fuchka-go'), buttons = $$<HTMLButtonElement>('[data-item]');
-  let on = false, paused = false, order: Item[] = [], done = 0, plates = 0, left = LONG, last = 0, frame = 0, face = 0, came = -9, happy = -9, wrong = -9, hide = 0, clock = 0, clean = true, added = -9;
+  let on = false, paused = false, order: Item[] = [], done = 0, plates = 0, left = LONG, last = 0, frame = 0, face = 0, came = -9, happy = -9, wrong = -9, hide = 0, clock = 0, clean = true, added = -9, due = 0;
   const c = sharp(canvas, W, H, () => draw());
 
   function draw() {
@@ -69,7 +69,7 @@ export async function init(): Promise<Game> {
   }
   function customer() {
     // the filling always starts with potato and ends with tok; what goes between changes
-    const middle = (['Peas', 'Onion', 'Chilli', 'Egg'] as Item[]).sort(() => Math.random() - 0.5).slice(0, Math.min(4, 1 + Math.floor(plates / 2)));
+    const middle = shuffle<Item>(['Peas', 'Onion', 'Chilli', 'Egg']).slice(0, Math.min(4, 1 + Math.floor(plates / 2)));
     order = ['Potato', ...middle, 'Tok']; done = 0; clean = true; face++; came = clock;
     hide = plates >= 4 ? clock + 1.2 + order.length * 0.42 : 0;
     if (plates === 4) say.textContent = 'From now on they say it once. Remember the order.';
@@ -80,6 +80,7 @@ export async function init(): Promise<Game> {
     if (!on) return;
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
     const was = clock; clock += dt; left -= dt;
+    if (due && clock >= due) { due = 0; customer(); }
     if (hide && was <= hide && clock > hide) show();
     const time = $('#fuchka-time'), shown = String(Math.max(0, Math.ceil(left)));
     if (time.textContent !== shown) { time.textContent = shown; time.parentElement!.classList.toggle('late', left <= 10); if (left <= 5 && left > 0) sound.tick(); }
@@ -88,7 +89,7 @@ export async function init(): Promise<Game> {
     frame = requestAnimationFrame(tick);
   }
   function finish() {
-    on = false; hide = 0;
+    on = false; hide = due = 0;
     const { better, words } = report('fuchka', plates), record = better && plates > 0;
     if (record && !words) sound.win();
     offerCard('fuchka', String(plates), plates === 1 ? 'customer served in a minute' : 'customers served at the stall');
@@ -105,22 +106,27 @@ export async function init(): Promise<Game> {
         const r = canvas.getBoundingClientRect(), x = r.left + r.width * 0.65, y = r.top + r.height * 0.45;
         petals(x, y, 16);
         if (clean) { left += 2; word('+2 seconds', x, y - 30, 32); }
-        on && setTimeout(() => { if (on) customer(); }, 420); came = clock + 0.45; }
+        due = clock + 0.42; came = clock + 0.45; }
       show();
     } else if (done < order.length) { left -= 3; clean = false; wrong = clock; sound.bad(); buzz(60); hide = 0; show(); say.textContent = `Not ${item.toLowerCase()} yet. That cost three seconds, so here’s the order again.`; }
   }
   const showBest = () => { const b = best.get('fuchka'); $('#fuchka-best').textContent = b ? `Your best: ${count(b, 'customer')}` : ''; };
   const resume = () => { on = true; paused = false; last = performance.now(); buttons.forEach((b) => { b.disabled = false; }); go.hidden = true; frame ||= requestAnimationFrame(tick); };
+  let told = ''; // what the stall was saying before the pause
+  /** On a short screen, brings the order and all six fillings into sight. */
+  const fit = () => { if ([buttons[5], list].some((e) => e.getBoundingClientRect().bottom > innerHeight)) $('.score.plain').scrollIntoView({ block: 'start' }); };
   go.addEventListener('click', () => {
-    if (paused) return resume();
+    if (paused) { say.textContent = told; resume(); return fit(); }
+    dropCard('fuchka');
     plates = 0; left = LONG; clock = 0; happy = wrong = -9; face = Math.floor(Math.random() * 6);
     say.textContent = 'Tap the fillings in the order you see.';
     resume(); customer(); buttons[0].focus({ preventScroll: true });
+    fit();
   });
-  function stop() { if (!on) return; on = false; paused = true; buttons.forEach((b) => { b.disabled = true; }); go.hidden = false; go.textContent = 'Carry on'; say.textContent = 'Paused.'; }
+  function stop() { if (!on) return; on = false; paused = true; buttons.forEach((b) => { b.disabled = true; }); go.hidden = false; go.textContent = 'Carry on'; told = say.textContent ?? ''; say.textContent = 'Paused.'; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   buttons.forEach((b) => { const item = b.dataset.item as Item; picture(b.querySelector('canvas')!, item); b.addEventListener('click', () => add(item)); });
-  addEventListener('keydown', (e) => { const i = Number(e.key) - 1; if (on && ITEMS[i]) add(ITEMS[i]); });
+  addEventListener('keydown', (e) => { const i = Number(e.key) - 1; if (on && !e.ctrlKey && !e.metaKey && !e.altKey && ITEMS[i]) add(ITEMS[i]); });
   showBest(); draw();
   return { stop };
 }

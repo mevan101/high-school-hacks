@@ -107,7 +107,7 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
   const earn = (n: number) => { run.chain++; run.times = Math.min(3, 1 + Math.floor(run.chain / 8)); run.points += n * run.times; };
   let run = fresh();
   let state: 'ready' | 'playing' | 'paused' | 'over' = 'ready', frame = 0, last = 0, clock = 0;
-  let lane = 1, z = 0, gone = 0, speed = 0, safe = 0, open = 1, nextRow = 0, gateX = 40, hurt = -9, route: string[] = [], y = 0, vy = 0, light = 0, rows = 0, gateName = names[0];
+  let lane = 1, z = 0, gone = 0, speed = 0, safe = 0, open = 1, nextRow = 0, gateX = 40, hurt = -9, route: string[] = [], y = 0, vy = 0, light = 0, rows = 0, again = false, gateName = names[0];
   const day = new THREE.Color('#fff1d8'), dusk = new THREE.Color('#ffb070'), night = new THREE.Color('#a9c4ff');
 
   function lay() {
@@ -154,8 +154,9 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
       else { const h = p.kind === 'student' ? hop(((t + p.lane) % 1.1) / 0.8) : { y: 0, squash: 1 }; p.g.position.set(p.x, h.y * 0.7, side); p.g.rotation.y = p.kind === 'student' ? Math.PI : p.kind === 'cha' ? t * 2.4 : 0; p.g.scale.setScalar(p.size * near); }
     }
     petals.count = hearts.count = Math.min(90, blooms.length);
+    // far flowers are drawn larger, or a phone loses them
     blooms.slice(0, 90).forEach((b, i) => {
-      o.position.set(b.x, b.y + Math.sin(t * 4 + b.x) * 0.05, (b.lane - 1) * LANE); o.rotation.set(0, HALF + Math.sin(t * 2.5 + b.x * 0.6) * 0.7, 0); o.scale.setScalar(clamp((FAR - b.x) / 6, 0.001)); o.updateMatrix();
+      o.position.set(b.x, b.y + Math.sin(t * 4 + b.x) * 0.05, (b.lane - 1) * LANE); o.rotation.set(0, HALF + Math.sin(t * 2.5 + b.x * 0.6) * 0.4, 0); o.scale.setScalar(clamp((FAR - b.x) / 6, 0.001) * (1.15 + clamp((b.x - 3) / 24) * 0.95)); o.updateMatrix();
       petals.setMatrixAt(i, o.matrix); hearts.setMatrixAt(i, o.matrix);
     });
     petals.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
@@ -191,7 +192,7 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
     const by = speed * dt;
     gone += by;
     z += ((lane - 1) * LANE - z) * (1 - Math.exp(-dt * 13));
-    if (y > 0 || vy > 0) { y += vy * dt; vy -= FALL * dt; if (y <= 0) y = vy = 0; }
+    if (y > 0 || vy > 0) { y += vy * dt; vy -= FALL * dt; if (y <= 0) { y = vy = 0; if (again) { again = false; game.jump(); } } }
     for (let i = blooms.length - 1; i >= 0; i--) {
       const b = blooms[i];
       b.x -= by;
@@ -230,20 +231,20 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
   document.fonts.load('800 128px "Anek Bangla Variable"', names[0]).then(() => { rick.repaint(names[0], look); paintGate(names[0]); if (state === 'ready') still(); });
   still();
 
-  return {
+  const game = {
     start() {
       for (const p of pool) p.live = p.g.visible = false;
       run = fresh();
       blooms.length = 0;
-      route = [...names].sort(() => Math.random() - 0.5);
-      rows = 0; lane = open = 1; z = gone = speed = clock = safe = y = vy = light = 0; hurt = -9; gateX = 46; nextRow = 20;
+      route = names.map((n) => ({ n, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ n }) => n);
+      rows = 0; lane = open = 1; z = gone = speed = clock = safe = y = vy = light = 0; again = false; hurt = -9; gateX = 46; nextRow = 20;
       paintGate(route[0]);
       while (nextRow < FAR - 6) row(nextRow);
       tell.change({ ...run }, 'start');
       go();
     },
-    steer(by: number) { if (state === 'playing') lane = clamp(lane + by, 0, 2); },
-    jump() { if (state === 'playing' && !y && !vy) { vy = LIFT; y = 0.001; tell.change({ ...run }, 'jump'); } },
+    steer(by: number) { if (state === 'playing') canvas.dataset.lane = String(lane = clamp(lane + by, 0, 2)); },
+    jump() { if (state !== 'playing') return; if (y || vy) again = vy < 0 && y < 0.5; else { vy = LIFT; y = 0.001; tell.change({ ...run }, 'jump'); } },
     /** Traffic ahead pulls over to let the rickshaw through. */
     ring() {
       if (state !== 'playing' || run.bell < 1) return false;
@@ -254,9 +255,11 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
     },
     dress(i: number) { look = DESIGNS[i]; rick.repaint(names[0], look); if (state !== 'playing') still(); },
     pause() { if (state !== 'playing') return false; state = 'paused'; cancelAnimationFrame(frame); frame = 0; return true; },
-    resume() { if (state === 'paused') go(); },
+    /** Back in gently: slow, and safe for a moment, so there is time to see the road again. */
+    resume() { if (state === 'paused') { speed *= 0.3; safe = Math.max(safe, clock + 0.8); go(); } },
     /** Where the rickshaw is on the page, for petals and words. */
     where() { const v = rick.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },
     get playing() { return state === 'playing'; },
   };
+  return game;
 }

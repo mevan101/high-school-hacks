@@ -36,11 +36,12 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game rush" id="game-rush" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Rickshaw rush</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Rickshaw rush</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="rush" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="rush"></span></p></div>
       <div class="rush-stage" id="rush-stage" tabindex="-1" role="group" aria-label="Rickshaw rush" data-time="day">
         <canvas id="rush-canvas" aria-hidden="true"></canvas>
         <p class="score"><span>Points <b id="rush-points">0</b></span> <span id="rush-times" class="times" data-x="1">×<b>1</b></span> <span>Bumps left <b id="rush-bumps">3</b></span></p>
+        <button class="btn" type="button" id="rush-pause">Pause</button>
         <div class="cover" id="rush-cover">
           <p id="rush-say" role="status">Pick up students and flowers. Hop over barriers, and steer around everything else.</p>
           <fieldset class="designs" id="rush-designs">
@@ -62,7 +63,7 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game carrom" id="game-carrom" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Carrom</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Carrom</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="carrom" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="carrom"></span></p></div>
       <div class="carrom-grid">
         <div>
@@ -89,7 +90,7 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game drive" id="game-drive" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Drive the rickshaw</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Drive the rickshaw</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="drive" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="drive"></span></p></div>
       <div class="drive-grid">
         <div class="town">
@@ -112,7 +113,7 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game fuchka" id="game-fuchka" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Fuchka stall</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Fuchka stall</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="fuchka" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="fuchka"></span></p></div>
       <p class="score plain"><span>Served <b id="fuchka-plates">0</b></span> <span>Seconds left <b id="fuchka-time">60</b></span></p>
       <div class="stall-grid">
@@ -132,11 +133,11 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game find" id="game-find" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Find the district</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Find the district</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="find" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="find"></span></p></div>
       <div class="find-grid">
       <div class="find-text">
-        <p>Ten names. How many can you put on the map?</p>
+        <p class="find-intro">Ten names. How many can you put on the map?</p>
         <div class="find-panel" role="status">
           <p id="find-round" class="find-round"></p>
           <p id="find-ask" class="find-ask">Ready?</p>
@@ -154,7 +155,7 @@ const fillings = ['Potato', 'Peas', 'Onion', 'Chilli', 'Egg', 'Tok'];
 
   <section class="game clock" id="game-clock" hidden>
     <div class="wrap">
-      <div class="game-head"><h2 tabindex="-1">Stop the clock at 6.40</h2><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
+      <div class="game-head"><h1 tabindex="-1">Stop the clock at 6.40</h1><p class="all"><button class="btn" type="button" data-full hidden>Full screen</button> <a class="btn" href="#">All games</a></p>
         <p class="goal"><span class="flowers" data-flowers="clock" role="img" aria-label="0 of 3 flowers">{flowers.map(() => <i />)}</span> <span data-goal="clock"></span></p></div>
       <div class="clock-grid">
       <canvas id="clock-dial" width="640" height="640" aria-hidden="true"></canvas>

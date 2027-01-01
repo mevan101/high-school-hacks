@@ -14,8 +14,8 @@ export const best = {
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export interface District { name: string; bn: string; box: number[] }
 export const districts: District[] = JSON.parse($('#district-data').textContent!);
-/** Every game gives back a way to stop it, for when the player leaves for another one. */
-export interface Game { stop(): void }
+/** Every game gives back a way to stop it, for when the player leaves for another one, and may pick up again when they return. */
+export interface Game { stop(): void; resume?(): void }
 /** A context measured in w x h units, whatever size the canvas is on screen. */
 export function sharp(canvas: HTMLCanvasElement, w: number, h: number, redraw: () => void) {
   const c = canvas.getContext('2d')!;
@@ -24,6 +24,8 @@ export function sharp(canvas: HTMLCanvasElement, w: number, h: number, redraw: (
   return c;
 }
 export const at = (canvas: HTMLCanvasElement, e: PointerEvent, w: number, h: number) => { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * w, y: ((e.clientY - r.top) / r.height) * h }; };
+
+export function shuffle<T>(list: T[]) { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /** A short buzz on phones that have one. Follows the sound switch. */
 export const buzz = (ms: number) => { if (!isMuted()) try { navigator.vibrate?.(ms); } catch { /* not allowed here */ } };
@@ -51,6 +53,8 @@ export function report(id: string, value: number) {
   return { better, words: won > 0 ? ` You earned ${won === 1 ? 'a flower' : `${won} flowers`}.` : '' };
 }
 
+/** A new round has begun, so the last round's card is no longer on offer. */
+export const dropCard = (id: string) => { $(`#game-${id} [data-save]`).hidden = true; };
 /* A picture of the result to keep or send. It is made here and goes nowhere unless the player shares it. */
 export function offerCard(id: string, big: string, line: string) {
   const b = $<HTMLButtonElement>(`#game-${id} [data-save]`), a = awards.find((x) => x.id === id)!;
