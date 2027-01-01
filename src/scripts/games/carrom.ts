@@ -187,7 +187,6 @@ export async function init(): Promise<Game> {
   }
   /** The computer looks for the straightest clear pot, then shakes a little, like anyone. */
   function think() {
-    if (!canvas.clientWidth) { timer = window.setTimeout(think, 500); return; } // the player is in another game
     const R = STRIKER + COIN; let top = -1e9, plan = { x: SIZE / 2, a: Math.PI / 2, p: 0.6 };
     const clear = (ax: number, ay: number, bx: number, by: number, gap: number, skip: Disc) => discs.every((d) => { if (d === skip) return true; const l = Math.hypot(bx - ax, by - ay), t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / (l * l))); return Math.hypot(ax + (bx - ax) * t - d.x, ay + (by - ay) * t - d.y) > gap; });
     for (let i = -8; i <= 8; i++) {
@@ -239,5 +238,15 @@ export async function init(): Promise<Game> {
   $('#carrom-new').addEventListener('click', start);
   for (const r of $$('[name=carrom-mode]')) r.addEventListener('change', start);
   showBest(); start();
-  return { stop() { pull = null; } };
+  let away = false;
+  return {
+    stop() { away = true; pull = null; cancelAnimationFrame(frame); clearTimeout(timer); frame = 0; },
+    resume() {
+      if (!away) return;
+      away = false;
+      if (state === 'rolling') { last = performance.now(); frame = requestAnimationFrame(loop); }
+      else if (state === 'thinking') { power = 0; timer = window.setTimeout(think, 900); }
+      draw();
+    },
+  };
 }

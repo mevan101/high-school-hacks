@@ -378,7 +378,7 @@ test('the game zone opens one game at a time and the back button returns', async
     await page.locator(`.posters a[href="#${id}"]`).click();
     expect(loads, 'the page never reloads by itself').toBe(1);
     // a machine without a graphics chip freezes for seconds while a 3D game starts
-    await expect(page.locator(`#game-${id} h2`)).toBeFocused({ timeout: 20000 });
+    await expect(page.locator(`#game-${id} h1`)).toBeFocused({ timeout: 20000 });
     await expect(page.locator('.game:visible')).toHaveCount(1);
     await expect(page.locator('#hall')).toBeHidden();
     await page.goBack();
@@ -517,4 +517,116 @@ test('every rickshaw design repaints the sticker', async ({ page }) => {
   const seen = new Set<string>();
   for (const d of await page.locator('.design').all()) { await d.click(); seen.add(await page.locator('#sticker-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL())); }
   expect(seen.size).toBe(8);
+});
+
+const slowCamera = () => {
+  const streams: MediaStream[] = [];
+  Object.assign(window, { streams });
+  navigator.mediaDevices.getUserMedia = async () => {
+    await new Promise((r) => setTimeout(r, 400));
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 640; c.height = 480;
+    setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 80% 60%)`; g.fillRect(0, 0, 640, 480); }, 60);
+    const s = c.captureStream(15);
+    streams.push(s);
+    return s;
+  };
+};
+
+test.describe('camera', () => {
+  const live = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { streams: MediaStream[] }).streams.map((s) => s.getTracks()[0].readyState));
+
+  test('tapping the camera button twice never leaves a camera on', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.evaluate(() => { const b = document.querySelector<HTMLElement>('#use-camera')!; b.click(); b.click(); });
+    await expect(page.locator('#step-booth')).toBeVisible();
+    await expect.poll(async () => (await live(page)).sort()).toEqual(['ended', 'live']);
+    await page.locator('#leave').click();
+    expect(await live(page)).toEqual(['ended', 'ended']);
+  });
+
+  test('choosing peg people while the camera is being asked for keeps the camera off', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.evaluate(() => { document.querySelector<HTMLElement>('#use-camera')!.click(); document.querySelector<HTMLElement>('#use-pegs')!.click(); });
+    await expect.poll(() => live(page)).toEqual(['ended']);
+    await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
+    expect(await page.locator('.pegs-only').first().evaluate((e: HTMLElement) => e.hidden)).toBe(false);
+  });
+
+  test('a camera that stops by itself says so', async ({ page }) => {
+    await page.addInitScript(slowCamera);
+    await page.goto('./booth/');
+    await page.locator('#use-camera').click();
+    await expect(page.locator('#step-booth')).toBeVisible();
+    await page.evaluate(() => { (window as unknown as { streams: MediaStream[] }).streams[0].getTracks()[0].dispatchEvent(new Event('ended')); });
+    await expect(page.locator('#start-status')).toContainText('The camera stopped');
+    expect(await live(page)).toEqual(['ended']);
+  });
+});
+
+test('fuchka: leaving just after serving someone does not lose the next customer', async ({ page }) => {
+  await page.goto('./play/#fuchka');
+  await page.locator('#fuchka-go').click();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const order = [...document.querySelectorAll('#fuchka-order li')].map((li) => li.textContent);
+    for (const item of order) document.querySelector<HTMLElement>(`[data-item="${item}"]`)!.click();
+    location.hash = '#clock';
+  });
+  await expect(page.locator('#fuchka-plates')).toHaveText('1');
+  await expect(page.locator('#game-clock')).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { location.hash = '#fuchka'; });
+  await page.locator('#fuchka-go').click();
+  await expect(page.locator('#fuchka-order .done')).toHaveCount(0);
+  await expect(page.locator('#fuchka-order li').first()).toBeVisible();
+});
+
+test('the clock hears the keyboard after a finger slides off, and leaving resets it', async ({ page }) => {
+  await page.goto('./play/#clock');
+  const go = page.locator('#clock-go');
+  await expect(go).toBeEnabled();
+  await expect(page.locator('.clock-grid')).not.toHaveAttribute('inert', '');
+  await go.hover();
+  await page.mouse.down();
+  await expect(go).toHaveText('Stop!');
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await go.press('Enter');
+  await expect(go).toHaveText('Try again');
+  await go.press('Enter');
+  await expect(go).toHaveText('Stop!');
+  await page.evaluate(() => { location.hash = '#find'; });
+  await expect(go).toHaveText('Start');
+  await expect(page.locator('#clock-note')).toHaveText('');
+});
+
+test('carrom waits while you are away and carries on when you return', async ({ page }) => {
+  await page.goto('./play/#carrom');
+  await expect(page.locator('.carrom-grid')).not.toHaveAttribute('inert', '');
+  await page.locator('#carrom-board').press('Enter');
+  await page.evaluate(() => { location.hash = '#clock'; });
+  await expect(page.locator('#game-clock')).toBeVisible();
+  const said = await page.locator('#carrom-say').textContent();
+  await page.waitForTimeout(3500);
+  await expect(page.locator('#carrom-say')).toHaveText(said!);
+  await page.evaluate(() => { location.hash = '#carrom'; });
+  await expect(page.locator('#carrom-say')).not.toHaveText(said!, { timeout: 15000 });
+});
+
+test('find the district: the name and the whole map fit together on a phone, either way up', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/');
+    await page.goto('./play/#find');
+    await page.locator('#find-go').click();
+    await page.waitForTimeout(300);
+    const [map, name] = [(await page.locator('#find-map').boundingBox())!, (await page.locator('#find-ask').boundingBox())!];
+    expect(map.y, `map top at ${width}`).toBeGreaterThanOrEqual(60);
+    expect(map.y + map.height, `map bottom at ${width}`).toBeLessThanOrEqual(height);
+    expect(name.y, `name at ${width}`).toBeGreaterThanOrEqual(60);
+    expect(name.y + name.height).toBeLessThanOrEqual(height);
+  }
 });

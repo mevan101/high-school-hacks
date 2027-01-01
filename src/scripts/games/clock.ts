@@ -59,6 +59,7 @@ export async function init(): Promise<Game> {
     offerCard('clock', t.toFixed(2), `${shown.toFixed(2)} seconds off, counting in my head`);
     note.textContent = shown === 0 ? `Exactly 6.40. Nobody will believe you.${words}` : `${shown.toFixed(2)} seconds too ${t > GOAL ? 'late' : 'early'}.${better ? ' That’s your best yet.' : ''}${words}`;
   };
+  const reset = () => { cancelAnimationFrame(frame); clearTimeout(timer); from = 0; landed = null; button.textContent = 'Start'; digits.textContent = '0.00'; note.textContent = ''; draw(); };
   // pointerdown, not click: a click waits for the finger to lift
   let touched = false;
   const press = () => {
@@ -71,7 +72,7 @@ export async function init(): Promise<Game> {
     tick();
   };
   button.addEventListener('pointerdown', (e) => { if (e.button) return; touched = true; press(); });
-  button.addEventListener('click', () => { if (!touched) press(); touched = false; });
+  button.addEventListener('click', (e) => { if (!touched || !e.detail) press(); touched = false; });
   document.fonts.load('800 46px "Anek Latin Variable"').then(draw, draw);
-  return { stop() { if (from) stop(true); } };
+  return { stop() { if (from) reset(); } };
 }

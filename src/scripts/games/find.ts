@@ -1,11 +1,11 @@
 // Find the district: ten names, two tries each, only the first try scores.
-import { $, best, buzz, districts, offerCard, report, type Game } from './kit';
+import { $, best, buzz, districts, offerCard, report, shuffle, type Game } from './kit';
 import { petalsFrom, word } from '../fx';
 import { sound } from '../sound';
 
 export async function init(): Promise<Game> {
   const map = $<SVGSVGElement>('#find-map'), paths = [...map.querySelectorAll<SVGPathElement>('path')], ask = $('#find-ask'), note = $('#find-note'), go = $<HTMLButtonElement>('#find-go');
-  const ROUNDS = 10;
+  const ROUNDS = 10, grid = $('.find-grid');
   // on a phone the smallest districts are too small to tap fairly, so they are never the question
   const fair = districts.map((_, i) => i).filter((i) => { const [a, b, c, d] = districts[i].box; return Math.min(c - a, d - b) > 46; });
   let queue: number[] = [], round = 0, right = 0, tries = 0, on = false, streak = 0, missed: string[] = [];
@@ -22,7 +22,7 @@ export async function init(): Promise<Game> {
   const next = () => {
     round++;
     if (round < ROUNDS) return question();
-    on = false;
+    on = false; grid.classList.remove('on');
     const { words } = report('find', right);
     offerCard('find', `${right}/${ROUNDS}`, 'districts found on the map');
     showBest();
@@ -35,9 +35,9 @@ export async function init(): Promise<Game> {
     go.focus({ preventScroll: true });
   };
   go.addEventListener('click', () => {
-    queue = [...fair].sort(() => Math.random() - 0.5).slice(0, ROUNDS);
+    queue = shuffle(fair).slice(0, ROUNDS);
     round = right = streak = 0; missed = [];
-    on = true;
+    on = true; grid.classList.add('on');
     go.hidden = true;
     note.textContent = 'Tap it on the map. You get two tries.';
     for (const p of paths) p.classList.remove('found', 'missed');

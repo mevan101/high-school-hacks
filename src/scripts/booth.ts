@@ -18,7 +18,7 @@ const view = $<HTMLCanvasElement>('#view'), pen = view.getContext('2d')!, video 
 const count = $('#count'), status = $('#booth-status'), snap = $<HTMLButtonElement>('#snap'), strip = $<HTMLCanvasElement>('#strip');
 video.muted = video.playsInline = true;
 
-let mode: 'camera' | 'pegs' | null = null, stream: MediaStream | null = null, frame = 0, shooting = 0;
+let mode: 'camera' | 'pegs' | null = null, stream: MediaStream | null = null, frame = 0, shooting = 0, asked = 0;
 let shots: HTMLCanvasElement[] = [];
 
 /* Dress-up: each one is drawn about 200 across, around its own middle */
@@ -163,6 +163,7 @@ for (const r of $$<HTMLInputElement>('[name=tab]')) r.addEventListener('change',
 /* Moving between the three steps */
 const show = (id: 'start' | 'booth' | 'result') => { for (const s of ['start', 'booth', 'result']) $(`#step-${s}`).hidden = s !== id; };
 function close() {
+  asked++; // an answer to an earlier camera prompt no longer counts
   cancelAnimationFrame(frame);
   stream?.getTracks().forEach((t) => t.stop()); // the camera light goes off
   stream = null;
@@ -188,30 +189,42 @@ function enter(m: 'camera' | 'pegs') {
 async function openCamera() {
   const say = $('#start-status');
   if (!navigator.mediaDevices?.getUserMedia) { say.textContent = 'This browser can’t use a camera here. You can still make peg people.'; return; }
+  close();
+  shooting = 0;
+  const mine = asked;
   say.textContent = 'Your browser is asking if the camera may turn on.';
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    if (document.hidden) { s.getTracks().forEach((t) => t.stop()); return; }
+    if (mine !== asked || document.hidden) {
+      s.getTracks().forEach((t) => t.stop());
+      if (mine === asked) leave('The camera stayed off because you left the page.');
+      return;
+    }
     stream = s;
+    for (const t of s.getTracks()) t.addEventListener('ended', () => { if (stream === s) { leave('The camera stopped. Check that it’s plugged in and allowed, then try again.'); $('#use-camera').focus(); } });
     video.srcObject = s;
     await video.play();
+    if (mine !== asked) return;
     say.textContent = '';
     enter('camera');
   } catch (e) {
-    close();
-    shooting = 0;
+    if (mine !== asked) return;
     const name = (e as DOMException).name;
+    leave();
     say.textContent = name === 'NotAllowedError' ? 'The camera stayed off. That’s fine: you can make peg people instead.' : name === 'NotFoundError' ? 'We couldn’t find a camera. You can make peg people instead.' : 'The camera didn’t start. Another app may be using it.';
   }
 }
 async function openPegs() {
   const say = $('#start-status');
+  close();
+  const mine = asked;
   try {
     if (!portrait) { say.textContent = 'Getting the paint out.'; portrait = (await import('./three/portrait')).startPortrait(); }
+    if (mine !== asked) return;
     say.textContent = '';
     showTeam();
     enter('pegs');
-  } catch { say.textContent = 'Peg people need 3D graphics, and this browser has them turned off.'; }
+  } catch { if (mine === asked) say.textContent = 'Peg people need 3D graphics, and this browser has them turned off.'; }
 }
 $('#use-camera').addEventListener('click', openCamera);
 $('#use-pegs').addEventListener('click', openPegs);

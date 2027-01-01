@@ -22,10 +22,10 @@ function open(id: string, focus: boolean) {
   for (const s of $$('.game')) s.hidden = s.id !== `game-${id}`;
   scrollTo({ top: 0, behavior: 'instant' });
   if (!id) { document.title = title; showFlowers(); if (focus) $(`#hall a[href="#${was}"]`)?.focus({ preventScroll: true }); return; }
-  const heading = $(`#game-${id} h2`);
+  const heading = $(`#game-${id} h1`);
   document.title = `${heading.textContent} | ${title}`;
   if (focus) heading.focus({ preventScroll: true });
-  if (id in running) return;
+  if (id in running) { void running[id].then((g) => { if (now === id) g?.resume?.(); }); return; }
   // until a game has loaded its buttons can't be pressed, so no tap is silently lost
   const parts = [...heading.closest('.wrap')!.children].filter((el) => !el.contains(heading)) as HTMLElement[];
   for (const el of parts) el.inert = true;
