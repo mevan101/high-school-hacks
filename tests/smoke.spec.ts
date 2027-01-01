@@ -793,3 +793,65 @@ test('rickshaw rush: eighteen flowers fill the bell, it rings once, and Pause wo
   await expect(page.locator('#rush-pause')).toBeHidden();
   await expect(page.locator('#rush-play')).toBeFocused();
 });
+
+test('the booth switches between two webcams that do not say which way they face', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { opened: string[] };
+    w.opened = [];
+    const ids = ['desk', 'lid'];
+    navigator.mediaDevices.enumerateDevices = async () => ids.map((deviceId) => ({ deviceId, kind: 'videoinput', label: deviceId, groupId: '' }) as MediaDeviceInfo);
+    navigator.mediaDevices.getUserMedia = async (ask) => {
+      const want = (ask?.video as MediaTrackConstraints).deviceId as string | undefined, id = want ?? 'desk', c = document.createElement('canvas');
+      w.opened.push(id);
+      c.width = 640; c.height = 480;
+      setInterval(() => c.getContext('2d')!.fillRect(0, 0, 640, 480), 60);
+      const s = c.captureStream(15);
+      s.getVideoTracks()[0].getSettings = () => ({ deviceId: id });
+      return s;
+    };
+  });
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const other = page.locator('#turn-round'), opened = () => page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  await other.click();
+  await expect.poll(opened).toEqual(['desk', 'lid']);
+  await other.click();
+  await expect.poll(opened).toEqual(['desk', 'lid', 'desk']);
+  await expect(other).toBeVisible();
+  await page.locator('#leave').click();
+  await page.locator('#use-pegs').click();
+  await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
+  await expect(other).toBeHidden();
+});
+
+test('the carrom header stays on screen in short windows', async ({ page }) => {
+  for (const [width, height] of [[640, 560], [640, 360], [667, 375], [740, 540], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/#carrom');
+    await page.reload();
+    await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+    for (const e of await page.locator('#game-carrom .game-head :is(h1, a, button):visible').all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width, `${width}x${height}`).toBeLessThanOrEqual(width);
+      expect(await e.evaluate((n) => n.scrollWidth - n.clientWidth), `${width}x${height}`).toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator('#carrom-board')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/carrom-${width}x${height}.png` });
+  }
+});
+
+test('rickshaw rush: one fast swipe crosses two lanes and a short one crosses one', async ({ page }) => {
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  const side = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#rush-canvas')!.dataset.lane);
+  const swipe = async (by: number) => {
+    const b = (await page.locator('#rush-canvas').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + by, y); await page.mouse.up();
+  };
+  await swipe(-60);
+  expect(await side()).toBe('0');
+  await swipe(200);
+  expect(await side()).toBe('2');
+  await swipe(-60);
+  expect(await side()).toBe('1');
+});

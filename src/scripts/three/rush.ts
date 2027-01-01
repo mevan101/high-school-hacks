@@ -243,7 +243,7 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
       tell.change({ ...run }, 'start');
       go();
     },
-    steer(by: number) { if (state === 'playing') lane = clamp(lane + by, 0, 2); },
+    steer(by: number) { if (state === 'playing') canvas.dataset.lane = String(lane = clamp(lane + by, 0, 2)); },
     jump() { if (state !== 'playing') return; if (y || vy) again = vy < 0 && y < 0.5; else { vy = LIFT; y = 0.001; tell.change({ ...run }, 'jump'); } },
     /** Traffic ahead pulls over to let the rickshaw through. */
     ring() {
