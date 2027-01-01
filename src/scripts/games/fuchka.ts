@@ -1,5 +1,5 @@
 // The fuchka stall. Fill each shell in the order the customer says it; later customers say it only once.
-import { $, $$, best, buzz, count, offerCard, report, sharp, shuffle, type Game } from './kit';
+import { $, $$, best, buzz, count, dropCard, offerCard, report, sharp, shuffle, type Game } from './kit';
 import { petals, word } from '../fx';
 import { C, flower } from '../draw';
 import { sound } from '../sound';
@@ -112,16 +112,18 @@ export async function init(): Promise<Game> {
   }
   const showBest = () => { const b = best.get('fuchka'); $('#fuchka-best').textContent = b ? `Your best: ${count(b, 'customer')}` : ''; };
   const resume = () => { on = true; paused = false; last = performance.now(); buttons.forEach((b) => { b.disabled = false; }); go.hidden = true; frame ||= requestAnimationFrame(tick); };
+  let told = ''; // what the stall was saying before the pause
   /** On a short screen, brings the order and all six fillings into sight. */
   const fit = () => { if ([buttons[5], list].some((e) => e.getBoundingClientRect().bottom > innerHeight)) $('.score.plain').scrollIntoView({ block: 'start' }); };
   go.addEventListener('click', () => {
-    if (paused) { resume(); return fit(); }
+    if (paused) { say.textContent = told; resume(); return fit(); }
+    dropCard('fuchka');
     plates = 0; left = LONG; clock = 0; happy = wrong = -9; face = Math.floor(Math.random() * 6);
     say.textContent = 'Tap the fillings in the order you see.';
     resume(); customer(); buttons[0].focus({ preventScroll: true });
     fit();
   });
-  function stop() { if (!on) return; on = false; paused = true; buttons.forEach((b) => { b.disabled = true; }); go.hidden = false; go.textContent = 'Carry on'; say.textContent = 'Paused.'; }
+  function stop() { if (!on) return; on = false; paused = true; buttons.forEach((b) => { b.disabled = true; }); go.hidden = false; go.textContent = 'Carry on'; told = say.textContent ?? ''; say.textContent = 'Paused.'; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   buttons.forEach((b) => { const item = b.dataset.item as Item; picture(b.querySelector('canvas')!, item); b.addEventListener('click', () => add(item)); });
   addEventListener('keydown', (e) => { const i = Number(e.key) - 1; if (on && !e.ctrlKey && !e.metaKey && !e.altKey && ITEMS[i]) add(ITEMS[i]); });

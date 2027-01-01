@@ -53,6 +53,8 @@ export function report(id: string, value: number) {
   return { better, words: won > 0 ? ` You earned ${won === 1 ? 'a flower' : `${won} flowers`}.` : '' };
 }
 
+/** A new round has begun, so the last round's card is no longer on offer. */
+export const dropCard = (id: string) => { $(`#game-${id} [data-save]`).hidden = true; };
 /* A picture of the result to keep or send. It is made here and goes nowhere unless the player shares it. */
 export function offerCard(id: string, big: string, line: string) {
   const b = $<HTMLButtonElement>(`#game-${id} [data-save]`), a = awards.find((x) => x.id === id)!;

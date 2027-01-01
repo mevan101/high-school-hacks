@@ -1,5 +1,5 @@
 // Stop the clock at 6.40, counting in your head. The dial shows one turn of ten seconds and where your last tries landed.
-import { $, best, offerCard, report, sharp, type Game } from './kit';
+import { $, best, dropCard, offerCard, report, sharp, type Game } from './kit';
 import { petalsFrom } from '../fx';
 import { C } from '../draw';
 import { sound } from '../sound';
@@ -65,6 +65,7 @@ export async function init(): Promise<Game> {
   const press = () => {
     if (from) return stop();
     from = performance.now();
+    dropCard('clock');
     button.textContent = 'Stop!';
     sound.bell();
     note.textContent = 'Counting. Stop at 6.40.';

@@ -1,5 +1,5 @@
 // Find the district: ten names, two tries each, only the first try scores.
-import { $, best, buzz, districts, offerCard, report, shuffle, type Game } from './kit';
+import { $, best, buzz, districts, dropCard, offerCard, report, shuffle, type Game } from './kit';
 import { petalsFrom, word } from '../fx';
 import { sound } from '../sound';
 
@@ -35,6 +35,7 @@ export async function init(): Promise<Game> {
     go.focus({ preventScroll: true });
   };
   go.addEventListener('click', () => {
+    dropCard('find');
     queue = shuffle(fair).slice(0, ROUNDS);
     round = right = streak = 0; missed = [];
     on = true; grid.classList.add('on');

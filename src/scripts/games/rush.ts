@@ -1,4 +1,4 @@
-import { $, $$, best, buzz, count, districts, offerCard, report, type Game } from './kit';
+import { $, $$, best, buzz, count, districts, dropCard, offerCard, report, type Game } from './kit';
 import { petals, word } from '../fx';
 import { DESIGNS, sample } from '../rickart';
 import { sound } from '../sound';
@@ -55,7 +55,7 @@ export async function init(): Promise<Game> {
   });
   play.addEventListener('click', () => {
     cover.hidden = true;
-    if (paused) game.resume(); else game.start();
+    if (paused) game.resume(); else { dropCard('rush'); game.start(); }
     paused = false;
     stage.focus({ preventScroll: true });
     stage.scrollIntoView({ block: 'start' });

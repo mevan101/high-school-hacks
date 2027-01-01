@@ -644,6 +644,7 @@ test('on a sideways phone a game fits the screen when it starts and when you com
   await go('fuchka');
   await page.getByRole('button', { name: 'Carry on' }).click();
   await fits();
+  await expect(page.locator('#fuchka-say')).not.toHaveText('Paused.');
   await go('find');
   await page.locator('#find-go').click();
   await expect(page.locator('#find-map')).toBeInViewport({ ratio: 0.99 });
@@ -682,4 +683,17 @@ test('a retake that cannot start the camera keeps the strip you already have', a
   const saved = page.waitForEvent('download');
   await page.locator('#save').click();
   await saved;
+});
+
+test('a new round takes back the last round’s score card', async ({ page }) => {
+  await page.goto('./play/#clock');
+  const save = page.locator('#game-clock [data-save]'), button = page.locator('#clock-go');
+  await expect(page.locator('#game-clock [inert]')).toHaveCount(0);
+  await button.click();
+  await button.click();
+  await expect(save).toBeVisible();
+  await button.click();
+  await expect(save).toBeHidden();
+  await button.click();
+  await expect(save).toBeVisible();
 });
