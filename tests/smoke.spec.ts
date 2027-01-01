@@ -954,3 +954,43 @@ test.describe('touch', () => {
     await expect(page.locator('#view')).toBeFocused();
   });
 });
+
+test('floating words stay on a phone screen, and full-screen carrom shows the whole board on a sideways phone', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => {
+    Math.random = () => 0.99;
+    const w = window as unknown as { words: { text: string; left: number; right: number }[] }, fill = CanvasRenderingContext2D.prototype.fillText;
+    w.words = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+      if (this.canvas.className === 'fx') { const half = this.measureText(text).width / 2; w.words.push({ text, left: x - half, right: x + half }); }
+      fill.call(this, text, x, y);
+    };
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  await page.keyboard.press('ArrowRight');
+  const words = () => page.evaluate(() => (window as unknown as { words: { text: string; left: number; right: number }[] }).words);
+  await expect.poll(async () => (await words()).some((w) => /^[A-Z][a-z]{3}/.test(w.text)), { timeout: 50000 }).toBe(true);
+  await page.waitForTimeout(500);
+  for (const w of await words()) { expect(w.left, w.text).toBeGreaterThanOrEqual(0); expect(w.right, w.text).toBeLessThanOrEqual(320); }
+
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./play/#carrom');
+    await page.reload();
+    await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+    await page.locator('#game-carrom [data-full]').click();
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    await expect(page.locator('#carrom-board')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/full-${width}.png` });
+    await page.evaluate(() => document.exitFullscreen());
+  }
+  await page.goto('./play/#rush');
+  await page.reload();
+  await page.locator('#rush-play:not([disabled])').waitFor({ timeout: 30000 });
+  await page.locator('#game-rush [data-full]').click();
+  await page.locator('#rush-play').click();
+  for (const id of ['[data-steer="-1"]', '#rush-jump', '#rush-bell', '[data-steer="1"]']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/full-rush.png' });
+});
