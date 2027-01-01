@@ -174,6 +174,13 @@ function close() {
   count.textContent = '';
 }
 function leave(message = '') { close(); shooting = 0; mode = null; show('start'); $('#start-status').textContent = message; }
+/** The camera failed or stopped: a strip that is already printed stays on the screen to save. */
+function stopped(message: string) {
+  if ($('#step-result').hidden) return leave(message);
+  close();
+  shooting = 0;
+  $('#save-status').textContent = message;
+}
 function enter(m: 'camera' | 'pegs') {
   mode = m;
   shots = [];
@@ -189,7 +196,7 @@ function enter(m: 'camera' | 'pegs') {
   $('#booth-top').scrollIntoView({ block: 'start' });
 }
 async function openCamera() {
-  const say = $('#start-status');
+  const say = $($('#step-result').hidden ? '#start-status' : '#save-status');
   if (!navigator.mediaDevices?.getUserMedia) { say.textContent = 'This browser can’t use a camera here. You can still make peg people.'; return; }
   close();
   shooting = 0;
@@ -199,11 +206,11 @@ async function openCamera() {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
     if (mine !== asked || document.hidden) {
       s.getTracks().forEach((t) => t.stop());
-      if (mine === asked) leave('The camera stayed off because you left the page.');
+      if (mine === asked) stopped('The camera stayed off because you left the page.');
       return;
     }
     stream = s;
-    for (const t of s.getTracks()) t.addEventListener('ended', () => { if (stream === s) { leave('The camera stopped. Check that it’s plugged in and allowed, then try again.'); $('#use-camera').focus(); } });
+    for (const t of s.getTracks()) t.addEventListener('ended', () => { if (stream === s) { stopped('The camera stopped. Check that it’s plugged in and allowed, then try again.'); $('#use-camera').focus(); } });
     video.srcObject = s;
     await video.play();
     if (mine !== asked) return;
@@ -212,8 +219,7 @@ async function openCamera() {
   } catch (e) {
     if (mine !== asked) return;
     const name = (e as DOMException).name;
-    leave();
-    say.textContent = name === 'NotAllowedError' ? 'The camera stayed off. That’s fine: you can make peg people instead.' : name === 'NotFoundError' ? 'We couldn’t find a camera. You can make peg people instead.' : 'The camera didn’t start. Another app may be using it.';
+    stopped(name === 'NotAllowedError' ? 'The camera stayed off. That’s fine: you can make peg people instead.' : name === 'NotFoundError' ? 'We couldn’t find a camera. You can make peg people instead.' : 'The camera didn’t start. Another app may be using it.');
   }
 }
 async function openPegs() {
@@ -234,7 +240,7 @@ $('#leave').addEventListener('click', () => { leave(); $('#use-camera').focus();
 $('#again').addEventListener('click', () => { if (mode === 'camera') openCamera(); else openPegs(); });
 $('#start-over').addEventListener('click', () => { shots = []; strip.width = strip.width; leave('That strip is gone.'); $('#use-camera').focus(); });
 // a camera never stays on behind another tab
-document.addEventListener('visibilitychange', () => { if (document.hidden && stream) leave('The camera turned off when you left the page.'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && stream) stopped('The camera turned off when you left the page.'); });
 addEventListener('pagehide', close);
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -268,6 +274,7 @@ snap.addEventListener('click', async () => {
   close();
   shooting = 0;
   print();
+  $('#save-status').textContent = '';
   show('result');
   $('#result-title').focus({ preventScroll: true });
   shower();

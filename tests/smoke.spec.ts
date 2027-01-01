@@ -634,7 +634,8 @@ test('find the district: the name and the whole map fit together on a phone, eit
 test('on a sideways phone the fuchka fillings and the puzzle’s Go button are on the screen', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('./play/#fuchka');
-  await page.locator('#fuchka-go').click();
+  await expect(page.locator('#game-fuchka [inert]')).toHaveCount(0);
+  await page.evaluate(() => { scrollTo(0, 18); document.querySelector<HTMLButtonElement>('#fuchka-go')!.click(); }); // the fillings fit from here, the order does not
   for (const part of ['#fuchka-time', '#fuchka-order', '[data-item=Potato]', '[data-item=Tok]']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => { location.hash = '#drive'; });
   await expect(page.locator('#drive-go')).toBeInViewport({ ratio: 1 });
@@ -648,4 +649,21 @@ test('the booth never scrolls sideways on a narrow phone', async ({ page }) => {
     await expect(page.locator('#step-booth')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
   }
+});
+
+test('a retake that cannot start the camera keeps the strip you already have', async ({ page }) => {
+  await page.addInitScript(slowCamera);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('busy', 'NotReadableError')); });
+  for (let i = 0; i < 2; i++) {
+    await page.locator('#again').click();
+    await expect(page.locator('#save-status')).toContainText('The camera didn’t start');
+    await expect(page.locator('#strip')).toBeVisible();
+  }
+  const saved = page.waitForEvent('download');
+  await page.locator('#save').click();
+  await saved;
 });
