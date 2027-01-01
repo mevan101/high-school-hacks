@@ -234,7 +234,7 @@
 }
 @media (max-width: 560px) {
   .game h1 { font-size: 2.125rem; } .all { display: contents; } .game-head [data-full] { grid-area: 2 / 2; } .game-head .goal { grid-column: 1; } .game-head .btn { min-height: 44px; padding: 12px 16px 10px; white-space: nowrap; }
-  .levels { display: grid; grid-template-columns: repeat(4, 1fr); } .booth-controls .parts { gap: 6px; flex-wrap: nowrap; } .parts .choice span { padding-inline: 13px; }
+  .levels { display: grid; grid-template-columns: repeat(4, 1fr); } .booth-controls .parts { gap: 6px; } .parts .choice span { padding-inline: 13px; }
   .posters { gap: 24px 12px; } .posters img { border-width: 4px; border-radius: 18px; }
   .posters span { font-size: 1rem; }
   .cover { padding: 16px 18px 18px; } .designs { grid-template-columns: repeat(4, minmax(0, 1fr)); }

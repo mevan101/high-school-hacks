@@ -639,3 +639,13 @@ test('on a sideways phone the fuchka fillings and the puzzle’s Go button are o
   await page.evaluate(() => { location.hash = '#drive'; });
   await expect(page.locator('#drive-go')).toBeInViewport({ ratio: 1 });
 });
+
+test('the booth never scrolls sideways on a narrow phone', async ({ page }) => {
+  for (const width of [320, 344, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto('./booth/');
+    await page.locator('#use-pegs').click();
+    await expect(page.locator('#step-booth')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
