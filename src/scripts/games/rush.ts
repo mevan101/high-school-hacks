@@ -83,8 +83,11 @@ export async function init(): Promise<Game> {
   canvas.addEventListener('pointerdown', (e) => { swiped = false; from = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!from) return;
-    const dx = e.clientX - from.x, dy = e.clientY - from.y;
-    if (dy < -26 && -dy > Math.abs(dx)) { game.jump(); from = null; } else if (Math.abs(dx) > (swiped ? 60 : 26)) { game.steer(Math.sign(dx)); swiped = true; from = { x: e.clientX, y: e.clientY }; }
+    let dx = e.clientX - from.x;
+    const dy = e.clientY - from.y;
+    if (dy < -26 && -dy > Math.abs(dx)) { game.jump(); from = null; return; }
+    // a fast swipe can arrive as a single move, so what is left over counts toward the second lane
+    for (let need = swiped ? 90 : 26; Math.abs(dx) > need; need = 90) { const way = Math.sign(dx); game.steer(way); swiped = true; dx -= way * need; from = { x: e.clientX - dx, y: e.clientY }; }
   });
   canvas.addEventListener('pointerup', (e) => { if (from && !swiped) { const r = canvas.getBoundingClientRect(); game.steer(e.clientX < r.left + r.width / 2 ? -1 : 1); } from = null; });
   canvas.addEventListener('pointercancel', () => { from = null; });
