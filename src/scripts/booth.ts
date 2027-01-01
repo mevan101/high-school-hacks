@@ -20,7 +20,9 @@ video.muted = video.playsInline = true;
 
 let mode: 'camera' | 'pegs' | null = null, stream: MediaStream | null = null, frame = 0, asked = 0;
 // round counts every start and stop, so a countdown that was called off can't wake up inside the next one
-let round = 0, shooting = false, pose = 0, lens: 'user' | 'environment' = 'user';
+let round = 0, shooting = false, pose = 0;
+/** The camera picked with Switch camera, and whether it faces away from the visitor. */
+let device = '', away = false, cameras: MediaDeviceInfo[] = [];
 /** The printed strip's photos. They are replaced only once new ones are finished. */
 let shots: HTMLCanvasElement[] = [];
 /** The one photo being taken again, or -1 for all three. */
@@ -132,7 +134,7 @@ function hang() {
 }
 /** The live picture is a mirror. The photo is not, so writing on a shirt or a sign reads the right way round. */
 function draw(now: number, k = 0) {
-  const mirror = mode === 'camera' && lens === 'user', swap = mirror && k > 0;
+  const mirror = mode === 'camera' && !away, swap = mirror && k > 0;
   let up = 0;
   if (mode === 'camera') {
     if (video.videoWidth) {
@@ -216,13 +218,15 @@ async function openCamera() {
   const mine = asked;
   say.textContent = 'Your browser is asking if the camera may turn on.';
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: lens, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { ...(device ? { deviceId: device } : { facingMode: 'user' }), width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
     if (mine !== asked || document.hidden) {
       s.getTracks().forEach((t) => t.stop());
       if (mine === asked) leave('The camera stayed off because you left the page.');
       return;
     }
     stream = s;
+    const [track] = s.getVideoTracks();
+    away = track.getSettings().facingMode === 'environment' || /\b(back|rear)\b/i.test(track.label);
     for (const t of s.getTracks()) t.addEventListener('ended', () => { if (stream === s) { leave('The camera stopped. Check that it’s plugged in and allowed, then try again.'); $(printed() ? '#again' : '#use-camera').focus(); } });
     video.srcObject = s;
     await video.play();
@@ -231,7 +235,9 @@ async function openCamera() {
     enter('camera');
     // some phones only say how many cameras they have once one is on
     const list = await navigator.mediaDevices.enumerateDevices?.().catch(() => []) ?? [];
-    if (mine === asked) $('#turn-round').hidden = list.filter((d) => d.kind === 'videoinput').length < 2;
+    if (mine !== asked) return;
+    cameras = list.filter((d) => d.kind === 'videoinput');
+    $('#turn-round').hidden = cameras.length < 2;
   } catch (e) {
     if (mine !== asked) return;
     const name = (e as DOMException).name;
@@ -256,7 +262,12 @@ $('#leave').addEventListener('click', () => { leave(); $(printed() ? '#result-ti
 const retake = (n: number) => { redo = n; if (mode === 'camera') openCamera(); else openPegs(); };
 $('#again').addEventListener('click', () => retake(-1));
 for (const b of $$<HTMLButtonElement>('[data-redo]')) b.addEventListener('click', () => retake(Number(b.dataset.redo)));
-$('#turn-round').addEventListener('click', () => { lens = lens === 'user' ? 'environment' : 'user'; openCamera(); });
+// by name, not by direction: most webcams on a computer don't say which way they face
+$('#turn-round').addEventListener('click', () => {
+  const on = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+  device = cameras[(cameras.findIndex((c) => c.deviceId === on) + 1) % cameras.length].deviceId;
+  openCamera();
+});
 $('#start-over').addEventListener('click', () => { shots = []; redo = -1; strip.width = strip.width; leave('That strip is gone.'); $('#use-camera').focus(); });
 // a camera never stays on behind another tab
 document.addEventListener('visibilitychange', () => { if (document.hidden && stream) leave('The camera turned off when you left the page.'); });
