@@ -631,13 +631,29 @@ test('find the district: the name and the whole map fit together on a phone, eit
   }
 });
 
-test('on a sideways phone the fuchka fillings and the puzzle’s Go button are on the screen', async ({ page }) => {
+test('on a sideways phone a game fits the screen when it starts and when you come back to it', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('./play/#fuchka');
   await expect(page.locator('#game-fuchka [inert]')).toHaveCount(0);
   await page.evaluate(() => { scrollTo(0, 18); document.querySelector<HTMLButtonElement>('#fuchka-go')!.click(); }); // the fillings fit from here, the order does not
-  for (const part of ['#fuchka-time', '#fuchka-order', '[data-item=Potato]', '[data-item=Tok]']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
-  await page.evaluate(() => { location.hash = '#drive'; });
+  const fits = async () => { for (const part of ['#fuchka-time', '#fuchka-order', '[data-item=Potato]', '[data-item=Tok]']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 }); };
+  await fits();
+  const go = (id: string) => page.evaluate((h) => { location.hash = h; }, id);
+  await go('');
+  await expect(page.locator('#hall')).toBeVisible();
+  await go('fuchka');
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await fits();
+  await go('find');
+  await page.locator('#find-go').click();
+  await expect(page.locator('#find-map')).toBeInViewport({ ratio: 0.99 });
+  await go('');
+  await expect(page.locator('#hall')).toBeVisible();
+  await go('find');
+  await expect(page.locator('#find-map')).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator('#find-ask')).toBeInViewport({ ratio: 1 });
+  await go('drive');
+  await expect(page.locator('#game-drive [inert]')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator('#drive-go')).toBeInViewport({ ratio: 1 });
 });
 

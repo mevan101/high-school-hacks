@@ -86,5 +86,5 @@ export async function init(): Promise<Game> {
     paths[at].tabIndex = 0;
     paths[at].focus();
   });
-  return { stop() {} };
+  return { stop() {}, resume() { if (on) map.scrollIntoView({ block: 'nearest' }); } };
 }

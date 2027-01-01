@@ -112,12 +112,14 @@ export async function init(): Promise<Game> {
   }
   const showBest = () => { const b = best.get('fuchka'); $('#fuchka-best').textContent = b ? `Your best: ${count(b, 'customer')}` : ''; };
   const resume = () => { on = true; paused = false; last = performance.now(); buttons.forEach((b) => { b.disabled = false; }); go.hidden = true; frame ||= requestAnimationFrame(tick); };
+  /** On a short screen, brings the order and all six fillings into sight. */
+  const fit = () => { if ([buttons[5], list].some((e) => e.getBoundingClientRect().bottom > innerHeight)) $('.score.plain').scrollIntoView({ block: 'start' }); };
   go.addEventListener('click', () => {
-    if (paused) return resume();
+    if (paused) { resume(); return fit(); }
     plates = 0; left = LONG; clock = 0; happy = wrong = -9; face = Math.floor(Math.random() * 6);
     say.textContent = 'Tap the fillings in the order you see.';
     resume(); customer(); buttons[0].focus({ preventScroll: true });
-    if ([buttons[5], $('#fuchka-order')].some((e) => e.getBoundingClientRect().bottom > innerHeight)) $('.score.plain').scrollIntoView({ block: 'start' });
+    fit();
   });
   function stop() { if (!on) return; on = false; paused = true; buttons.forEach((b) => { b.disabled = true; }); go.hidden = false; go.textContent = 'Carry on'; say.textContent = 'Paused.'; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
