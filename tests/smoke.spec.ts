@@ -697,3 +697,99 @@ test('a new round takes back the last round’s score card', async ({ page }) =>
   await button.click();
   await expect(save).toBeVisible();
 });
+
+/** A camera whose picture is red on its left half and blue on its right. */
+const twoTone = () => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 640; c.height = 480;
+    setInterval(() => { g.fillStyle = '#f00'; g.fillRect(0, 0, 320, 480); g.fillStyle = '#00f'; g.fillRect(320, 0, 320, 480); }, 60);
+    return c.captureStream(15);
+  };
+};
+const pixel = (sel: string, x: number, y: number) => `(() => { const c = document.querySelector('${sel}'); return [...c.getContext('2d').getImageData(c.width * ${x}, c.height * ${y}, 1, 1).data].slice(0, 3); })()`;
+
+test('the booth mirrors the live picture but prints it the right way round', async ({ page }) => {
+  await page.addInitScript(twoTone);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  await expect.poll(async () => (await page.evaluate<number[]>(pixel('#view', 0.2, 0.5)))[2]).toBeGreaterThan(200);
+  await page.locator('#snap').click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20000 });
+  expect((await page.evaluate<number[]>(pixel('#strip', 0.25, 0.2)))[0]).toBeGreaterThan(200);
+  expect((await page.evaluate<number[]>(pixel('#strip', 0.75, 0.2)))[2]).toBeGreaterThan(200);
+});
+
+test('the booth countdown can be stopped, and one photo can be taken again without losing the strip', async ({ page }) => {
+  await page.addInitScript(twoTone);
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const snap = page.locator('#snap'), count = page.locator('#count');
+  await snap.click();
+  await expect(count).toHaveText('3');
+  await snap.click();
+  await expect(count).toBeEmpty();
+  await expect(snap).toHaveText('Take three photos');
+  await snap.click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 20000 });
+  const print = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#strip')!.toDataURL()), before = await print();
+
+  await page.getByRole('button', { name: 'Photo 2' }).click();
+  await expect(snap).toHaveText('Take photo 2 again');
+  await page.locator('#leave').click();
+  await expect(page.locator('#step-result')).toBeVisible();
+  expect(await print()).toBe(before);
+
+  await page.getByRole('button', { name: 'Photo 2' }).click();
+  await page.getByText('Props', { exact: true }).click();
+  await page.locator('[data-prop]').first().click();
+  await snap.click();
+  await expect(page.locator('#step-result')).toBeVisible({ timeout: 15000 });
+  const row = (y: number) => page.evaluate(async ([a, at]) => {
+    const old = new Image(); old.src = a as string; await old.decode();
+    const c = document.querySelector<HTMLCanvasElement>('#strip')!, o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d')!.drawImage(old, 0, 0);
+    const cut = (k: HTMLCanvasElement) => k.getContext('2d')!.getImageData(60, c.height * (at as number), 600, 300).data, p = cut(c), q = cut(o);
+    return p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 60 ? 1 : 0), 0);
+  }, [before, y] as const);
+  expect(await row(0.15)).toBe(0);
+  expect(await row(0.42)).toBeGreaterThan(500);
+});
+
+test('on a sideways phone the whole carrom board, the striker slider and the score fit together', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./play/#carrom');
+  await expect(page.locator('#game-carrom [inert]')).toHaveCount(0);
+  for (const id of ['#carrom-board', '#carrom-slide', '#carrom-say']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+});
+
+test('rickshaw rush: eighteen flowers fill the bell, it rings once, and Pause works by touch', async ({ page }) => {
+  test.setTimeout(120000);
+  // with this, every row opens the right-hand lane and lines it with flowers
+  await page.addInitScript(() => { Math.random = () => 0.99; });
+  await page.setViewportSize({ width: 480, height: 640 });
+  await page.goto('./play/#rush');
+  await page.locator('#rush-play').click({ timeout: 30000 });
+  await page.keyboard.press('ArrowRight');
+  const bell = page.locator('#rush-bell');
+  await expect(bell).toBeDisabled();
+  // the flowers can be seen, not only collected: orange on the grey road, in the lane they fill
+  await expect.poll(async () => {
+    const shot = (await page.locator('#rush-canvas').screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      const i = new Image(); i.src = `data:image/png;base64,${data}`; await i.decode();
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+      const g = c.getContext('2d')!; g.drawImage(i, 0, 0);
+      const d = g.getImageData(i.width * 0.53, i.height * 0.3, i.width * 0.12, i.height * 0.25).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k] > 190 && d[k + 1] > 70 && d[k + 1] < 200 && d[k + 2] < 90) n++;
+      return n;
+    }, shot);
+  }, { timeout: 20000 }).toBeGreaterThan(40);
+  await expect(bell).toBeEnabled({ timeout: 80000 });
+  await bell.click();
+  await expect(bell).toBeDisabled();
+  await page.locator('#rush-pause').click();
+  await expect(page.locator('#rush-say')).toHaveText('Paused.');
+  await expect(page.locator('#rush-pause')).toBeHidden();
+  await expect(page.locator('#rush-play')).toBeFocused();
+});

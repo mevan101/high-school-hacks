@@ -79,19 +79,20 @@ export async function init(): Promise<Game> {
     if (e.key === 'Escape') { pause(); play.focus({ preventScroll: true }); }
   });
   // swipe sideways to steer and up to hop; a plain tap steers toward the side you tapped
-  let from: { x: number; y: number } | null = null;
-  canvas.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  let from: { x: number; y: number } | null = null, swiped = false; // one long swipe can cross two lanes
+  canvas.addEventListener('pointerdown', (e) => { swiped = false; from = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!from) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y;
-    if (dy < -26 && -dy > Math.abs(dx)) { game.jump(); from = null; } else if (Math.abs(dx) > 26) { game.steer(Math.sign(dx)); from = null; }
+    if (dy < -26 && -dy > Math.abs(dx)) { game.jump(); from = null; } else if (Math.abs(dx) > (swiped ? 60 : 26)) { game.steer(Math.sign(dx)); swiped = true; from = { x: e.clientX, y: e.clientY }; }
   });
-  canvas.addEventListener('pointerup', (e) => { if (from) { const r = canvas.getBoundingClientRect(); game.steer(e.clientX < r.left + r.width / 2 ? -1 : 1); } from = null; });
+  canvas.addEventListener('pointerup', (e) => { if (from && !swiped) { const r = canvas.getBoundingClientRect(); game.steer(e.clientX < r.left + r.width / 2 ? -1 : 1); } from = null; });
   canvas.addEventListener('pointercancel', () => { from = null; });
   for (const b of $$<HTMLButtonElement>('[data-steer]')) b.addEventListener('pointerdown', () => game.steer(Number(b.dataset.steer)));
   for (const b of $$<HTMLButtonElement>('[data-steer]')) b.addEventListener('click', (e) => { if (e.detail === 0) game.steer(Number(b.dataset.steer)); });
   $('#rush-jump').addEventListener('pointerdown', () => game.jump());
   $('#rush-jump').addEventListener('click', (e) => { if (e.detail === 0) game.jump(); });
+  $('#rush-pause').addEventListener('click', () => { pause(); play.focus({ preventScroll: true }); });
   bell.addEventListener('click', () => game.ring());
   return { stop: pause };
 }
