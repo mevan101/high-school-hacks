@@ -218,7 +218,7 @@ async function openCamera() {
   const mine = asked;
   say.textContent = 'Your browser is asking if the camera may turn on.';
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { ...(device ? { deviceId: device } : { facingMode: 'user' }), width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { ...(device ? { deviceId: { exact: device } } : { facingMode: 'user' }), width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
     if (mine !== asked || document.hidden) {
       s.getTracks().forEach((t) => t.stop());
       if (mine === asked) leave('The camera stayed off because you left the page.');
@@ -240,6 +240,7 @@ async function openCamera() {
     $('#turn-round').hidden = cameras.length < 2;
   } catch (e) {
     if (mine !== asked) return;
+    device = ''; // a camera that has gone isn't asked for again
     const name = (e as DOMException).name;
     leave(name === 'NotAllowedError' ? 'The camera stayed off. That’s fine: you can make peg people instead.' : name === 'NotFoundError' ? 'We couldn’t find a camera. You can make peg people instead.' : 'The camera didn’t start. Another app may be using it.');
   }
