@@ -142,7 +142,9 @@ function draw(now: number, pose = shots.length % SHOTS, k = 0) {
     pen.restore();
   }
 }
-const loop = (now: number) => { draw(now); frame = requestAnimationFrame(loop); };
+let drawn = 0;
+// 30 pictures a second is as fast as most webcams; a prop under a finger follows at full speed
+const loop = (now: number) => { if (held || pinch || now - drawn > 30) { drawn = now; draw(now); } frame = requestAnimationFrame(loop); };
 
 /* Cameras, backdrops and the prop box */
 const pickCamera = (id: string) => { film = id; body($<HTMLCanvasElement>('#body'), id); };

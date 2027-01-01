@@ -630,3 +630,12 @@ test('find the district: the name and the whole map fit together on a phone, eit
     expect(name.y + name.height).toBeLessThanOrEqual(height);
   }
 });
+
+test('on a sideways phone the fuchka fillings and the puzzle’s Go button are on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./play/#fuchka');
+  await page.locator('#fuchka-go').click();
+  for (const part of ['#fuchka-time', '#fuchka-order', '[data-item=Potato]', '[data-item=Tok]']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => { location.hash = '#drive'; });
+  await expect(page.locator('#drive-go')).toBeInViewport({ ratio: 1 });
+});

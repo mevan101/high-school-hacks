@@ -235,7 +235,7 @@ export function startRush(canvas: HTMLCanvasElement, names: string[], tell: { ch
       for (const p of pool) p.live = p.g.visible = false;
       run = fresh();
       blooms.length = 0;
-      route = [...names].sort(() => Math.random() - 0.5);
+      route = names.map((n) => ({ n, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ n }) => n);
       rows = 0; lane = open = 1; z = gone = speed = clock = safe = y = vy = light = 0; hurt = -9; gateX = 46; nextRow = 20;
       paintGate(route[0]);
       while (nextRow < FAR - 6) row(nextRow);
