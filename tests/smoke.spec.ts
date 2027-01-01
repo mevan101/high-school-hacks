@@ -796,12 +796,14 @@ test('rickshaw rush: eighteen flowers fill the bell, it rings once, and Pause wo
 
 test('the booth switches between two webcams that do not say which way they face', async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { opened: string[] };
+    const w = window as unknown as { opened: string[]; gone: string };
     w.opened = [];
+    w.gone = '';
     const ids = ['desk', 'lid'];
     navigator.mediaDevices.enumerateDevices = async () => ids.map((deviceId) => ({ deviceId, kind: 'videoinput', label: deviceId, groupId: '' }) as MediaDeviceInfo);
     navigator.mediaDevices.getUserMedia = async (ask) => {
-      const want = (ask?.video as MediaTrackConstraints).deviceId as string | undefined, id = want ?? 'desk', c = document.createElement('canvas');
+      const want = ((ask?.video as MediaTrackConstraints).deviceId as ConstrainDOMStringParameters | undefined)?.exact as string | undefined, id = want ?? 'desk', c = document.createElement('canvas');
+      if (id === w.gone) throw new DOMException('', 'OverconstrainedError');
       w.opened.push(id);
       c.width = 640; c.height = 480;
       setInterval(() => c.getContext('2d')!.fillRect(0, 0, 640, 480), 60);
@@ -818,6 +820,13 @@ test('the booth switches between two webcams that do not say which way they face
   await other.click();
   await expect.poll(opened).toEqual(['desk', 'lid', 'desk']);
   await expect(other).toBeVisible();
+  // the second webcam is unplugged: the booth says so, and the next try opens the one that is left
+  await page.evaluate(() => { (window as unknown as { gone: string }).gone = 'lid'; });
+  await other.click();
+  await expect(page.locator('#start-status')).toContainText('didn’t start');
+  await page.locator('#use-camera').click();
+  await expect.poll(opened).toEqual(['desk', 'lid', 'desk', 'desk']);
+  await expect(page.locator('#step-booth')).toBeVisible();
   await page.locator('#leave').click();
   await page.locator('#use-pegs').click();
   await expect(page.locator('#step-booth')).toBeVisible({ timeout: 20000 });
@@ -854,4 +863,94 @@ test('rickshaw rush: one fast swipe crosses two lanes and a short one crosses on
   expect(await side()).toBe('2');
   await swipe(-60);
   expect(await side()).toBe('1');
+});
+
+test('a retake cut short keeps the strip, every layout fits small screens, and throwing it away starts fresh', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.addInitScript(twoTone);
+  await page.addInitScript(() => {
+    const ask = navigator.mediaDevices.getUserMedia, w = window as unknown as { track: MediaStreamTrack };
+    navigator.mediaDevices.getUserMedia = async (c) => { const s = await ask.call(navigator.mediaDevices, c); w.track = s.getTracks()[0]; return s; };
+  });
+  await page.goto('./booth/');
+  await page.locator('#use-camera').click();
+  const snap = page.locator('#snap'), result = page.locator('#step-result'), said = page.locator('#save-status');
+  await snap.click();
+  await expect(result).toBeVisible({ timeout: 20000 });
+  const print = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#strip')!.toDataURL()), before = await print();
+
+  await page.getByRole('button', { name: 'Photo 1' }).click();
+  await snap.click();
+  await expect(page.locator('#count')).toHaveText('3');
+  await page.evaluate(() => (window as unknown as { track: MediaStreamTrack }).track.dispatchEvent(new Event('ended')));
+  await expect(result).toBeVisible();
+  await expect(said).toContainText('The camera stopped');
+  await page.getByRole('button', { name: 'Photo 1' }).click();
+  await expect(page.locator('#step-booth')).toBeVisible();
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(result).toBeVisible();
+  await expect(said).toContainText('turned off');
+  expect(await page.evaluate(() => (window as unknown as { track: MediaStreamTrack }).track.readyState)).toBe('ended');
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
+  await page.waitForTimeout(3500);
+  expect(await print()).toBe(before);
+
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const i of [0, 1, 2]) {
+      await page.locator('[name=layout]').nth(i).check({ force: true });
+      const m = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#strip')!; return { skew: (c.offsetWidth / c.offsetHeight) / (c.width / c.height), over: document.documentElement.scrollWidth - innerWidth }; });
+      expect(Math.abs(m.skew - 1), `layout ${i} at ${width}x${height}`).toBeLessThan(0.02);
+      expect(m.over, `layout ${i} at ${width}x${height}`).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.locator('#start-over').click();
+  await page.locator('#use-camera').click();
+  await expect(snap).toHaveText('Take three photos');
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('lifting one finger after a pinch leaves the prop where it is, and the other finger still drags it', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+        setInterval(() => { const g = c.getContext('2d')!; g.fillStyle = '#00f'; g.fillRect(0, 0, 640, 480); }, 60);
+        return c.captureStream(15);
+      };
+    });
+    await page.goto('./booth/');
+    await page.locator('#use-camera').click();
+    await page.getByText('Props', { exact: true }).click();
+    await page.locator('[data-prop]').first().click();
+    await page.locator('#view').scrollIntoViewIfNeeded();
+    const middle = () => page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('#view')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0, x = 0, y = 0;
+      for (let i = 0; i < d.length; i += 16) if (d[i] > 120) { n++; x += (i / 4) % c.width; y += Math.floor(i / 4 / c.width); }
+      return { x: x / n, y: y / n };
+    });
+    await page.waitForTimeout(400);
+    const b = (await page.locator('#view').boundingBox())!, at = await middle(), k = b.width / 960;
+    const cx = b.x + at.x * k, cy = b.y + at.y * k;
+    // the browser's own touch emulation can't lift one finger of two, so the events are sent by hand
+    await page.evaluate(() => { document.querySelector('#view')!.setPointerCapture = () => {}; });
+    const finger = async (type: string, pointerId: number, x: number) => {
+      await page.evaluate(([t, id, px, py]) => document.querySelector('#view')!.dispatchEvent(new PointerEvent(t as string, { pointerId: id as number, clientX: px as number, clientY: py as number, bubbles: true })), [type, pointerId, x, cy] as const);
+      await page.waitForTimeout(150);
+    };
+    await finger('pointerdown', 1, cx);
+    await finger('pointerdown', 2, cx + 40);
+    await finger('pointermove', 2, cx + 55);
+    const pinched = await middle();
+    await finger('pointerup', 1, cx);
+    const lifted = await middle();
+    expect(Math.hypot(lifted.x - pinched.x, lifted.y - pinched.y)).toBeLessThan(8);
+    await finger('pointermove', 2, cx + 25);
+    const dragged = await middle();
+    expect(Math.abs(dragged.x - lifted.x + 30 / k)).toBeLessThan(14);
+    await finger('pointerup', 2, cx + 25);
+    await page.locator('#remove').click();
+    await expect(page.locator('#view')).toBeFocused();
+  });
 });
