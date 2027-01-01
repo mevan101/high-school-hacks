@@ -200,6 +200,7 @@ function enter(m: 'camera' | 'pegs') {
   halt();
   pose = Math.max(0, redo);
   for (const e of $$('.pegs-only')) e.hidden = m !== 'pegs';
+  $('#turn-round').hidden = true; // shown again once a camera is on and there is a second one
   tab('camera');
   show('booth');
   status.textContent = '';
